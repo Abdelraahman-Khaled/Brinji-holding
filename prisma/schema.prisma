@@ -1,0 +1,366 @@
+// Brinji Holding: data model
+// Translatable records keep language-neutral fields on the parent and one
+// `*Translation` row per locale (unique on parent + locale).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  en
+  ar
+}
+
+enum Country {
+  syria
+  turkiye
+  uae
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum JobStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACTOR
+  TEMPORARY
+  INTERN
+}
+
+// ---------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Media library: files live on disk (/uploads volume or /public/images);
+// only the path and metadata are stored here.
+// ---------------------------------------------------------------------------
+
+model Media {
+  id        String   @id @default(cuid())
+  path      String   @unique // "/uploads/2026/11/<uuid>.webp" or "/images/..."
+  width     Int
+  height    Int
+  sizeBytes Int
+  mime      String
+  altEn     String   @default("")
+  altAr     String   @default("")
+  createdAt DateTime @default(now())
+
+  companyLogos  Company[]      @relation("CompanyLogo")
+  partnerLogos  Partner[]      @relation("PartnerLogo")
+  postCovers    Post[]         @relation("PostCover")
+  postOgImages  Post[]         @relation("PostOgImage")
+  contentBlocks ContentBlock[]
+}
+
+// ---------------------------------------------------------------------------
+// Group companies
+// ---------------------------------------------------------------------------
+
+model Company {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  country     Country
+  /// short label used by the filter bars ("B2B" groups B2B Syria/Türkiye/UAE)
+  filterLabel String
+  website     String?
+  order       Int      @default(0)
+  logoId      String?
+  logo        Media?   @relation("CompanyLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  translations CompanyTranslation[]
+  partners     Partner[]
+  posts        Post[]
+  jobs         Job[]
+}
+
+model CompanyTranslation {
+  id          String  @id @default(cuid())
+  companyId   String
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  locale      Locale
+  activity    String
+  location    String
+  headline    String
+  description String  @db.Text
+
+  @@unique([companyId, locale])
+}
+
+// ---------------------------------------------------------------------------
+// Partners
+// ---------------------------------------------------------------------------
+
+model Partner {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  website   String
+  countries Country[]
+  order     Int       @default(0)
+  logoId    String?
+  logo      Media?    @relation("PartnerLogo", fields: [logoId], references: [id], onDelete: SetNull)
+  companies Company[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  translations PartnerTranslation[]
+}
+
+model PartnerTranslation {
+  id          String  @id @default(cuid())
+  partnerId   String
+  partner     Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  locale      Locale
+  description String  @db.Text
+
+  @@unique([partnerId, locale])
+}
+
+// ---------------------------------------------------------------------------
+// Timeline, offices, departments
+// ---------------------------------------------------------------------------
+
+model TimelineEvent {
+  id        String   @id @default(cuid())
+  year      Int
+  inHero    Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  translations TimelineEventTranslation[]
+}
+
+model TimelineEventTranslation {
+  id          String        @id @default(cuid())
+  eventId     String
+  event       TimelineEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  locale      Locale
+  title       String
+  description String        @db.Text
+
+  @@unique([eventId, locale])
+}
+
+model Office {
+  id        String   @id @default(cuid())
+  country   Country
+  phone     String
+  mapQuery  String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  translations OfficeTranslation[]
+}
+
+model OfficeTranslation {
+  id       String @id @default(cuid())
+  officeId String
+  office   Office @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  locale   Locale
+  name     String
+  address  String
+
+  @@unique([officeId, locale])
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  translations DepartmentTranslation[]
+  jobs         Job[]
+}
+
+model DepartmentTranslation {
+  id           String     @id @default(cuid())
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  locale       Locale
+  name         String
+
+  @@unique([departmentId, locale])
+}
+
+// ---------------------------------------------------------------------------
+// Blog (News & Media)
+// ---------------------------------------------------------------------------
+
+model Post {
+  id          String     @id @default(cuid())
+  status      PostStatus @default(DRAFT)
+  publishedAt DateTime?
+  country     Country?
+  companyId   String?
+  company     Company?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  coverId     String?
+  cover       Media?     @relation("PostCover", fields: [coverId], references: [id], onDelete: SetNull)
+  ogImageId   String?
+  ogImage     Media?     @relation("PostOgImage", fields: [ogImageId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  translations PostTranslation[]
+
+  @@index([status, publishedAt])
+}
+
+model PostTranslation {
+  id             String  @id @default(cuid())
+  postId         String
+  post           Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  locale         Locale
+  slug           String
+  title          String
+  excerpt        String  @db.Text
+  contentJson    Json?
+  contentHtml    String  @db.Text
+  seoTitle       String?
+  seoDescription String?
+
+  @@unique([postId, locale])
+  @@unique([locale, slug])
+}
+
+// ---------------------------------------------------------------------------
+// Careers
+// ---------------------------------------------------------------------------
+
+model Job {
+  id             String         @id @default(cuid())
+  refCode        String         @unique
+  status         JobStatus      @default(DRAFT)
+  employmentType EmploymentType @default(FULL_TIME)
+  publishedAt    DateTime?
+  closesAt       DateTime?
+  companyId      String?
+  company        Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  departmentId   String?
+  department     Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  translations JobTranslation[]
+  applications JobApplication[]
+
+  @@index([status, publishedAt])
+}
+
+model JobTranslation {
+  id              String  @id @default(cuid())
+  jobId           String
+  job             Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  locale          Locale
+  slug            String
+  title           String
+  city            String
+  summary         String  @db.Text
+  descriptionHtml String  @db.Text
+  descriptionJson Json?
+  seoTitle        String?
+  seoDescription  String?
+
+  @@unique([jobId, locale])
+  @@unique([locale, slug])
+}
+
+/// CVs are stored under UPLOAD_DIR/private/cv (never served by /uploads) and are only
+/// downloadable through the authenticated admin route.
+model JobApplication {
+  id        String    @id @default(cuid())
+  jobId     String?
+  job       Job?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  /// title + ref at the time of applying (kept if the job is deleted later)
+  jobLabel  String
+  fullName  String
+  email     String
+  phone     String
+  message   String    @default("") @db.Text
+  cvPath    String    @unique // relative to UPLOAD_DIR, e.g. private/cv/2026/11/<uuid>.pdf
+  cvName    String
+  cvMime    String
+  cvSize    Int
+  locale    Locale
+  ip        String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Editable page copy & settings
+// ---------------------------------------------------------------------------
+
+/// One row per (key, locale). Keys come from the typed registry in src/content/blocks.ts;
+/// missing rows fall back to the registry defaults.
+model ContentBlock {
+  id        String   @id @default(cuid())
+  key       String
+  locale    Locale
+  value     String   @db.Text
+  mediaId   String?
+  media     Media?   @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  updatedAt DateTime @updatedAt
+
+  @@unique([key, locale])
+}
+
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Inbox
+// ---------------------------------------------------------------------------
+
+model ContactMessage {
+  id        String    @id @default(cuid())
+  topic     String
+  fullName  String
+  email     String
+  phone     String    @default("")
+  message   String    @db.Text
+  page      String    @default("")
+  locale    Locale
+  ip        String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+}

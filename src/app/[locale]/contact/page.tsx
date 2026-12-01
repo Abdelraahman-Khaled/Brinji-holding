@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { HERO_ART, HERO_TITLE, PageHero } from "@/components/site/hero";
+import { OfficeBlock } from "@/components/site/office-block";
+import { ContactForm } from "@/components/site/contact-form";
+import { getOffices, getPageCopy, getPageImages } from "@/lib/data";
+import { getCurrentLocale } from "@/lib/locale";
+import { param } from "@/lib/params";
+import { buildMetadata } from "@/lib/seo";
+import { OG } from "@/content/og";
+import { ROUTES } from "@/lib/site";
+import { CONTACT_TOPICS, type ContactTopic } from "@/lib/validations/contact";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentLocale();
+  const copy = await getPageCopy(locale);
+  return buildMetadata({
+    locale,
+    path: ROUTES.contact,
+    title: copy.contact.heroTitle,
+    description: copy.contact.seoDescription,
+    image: OG.contact,
+  });
+}
+
+/** XD (design px): first rule 433px below the nav · map-to-next-title gaps · form band 283px below the last map */
+const OFFICE_GAPS = [74, 79];
+const PHONE_TOPS = [197, 199, 192];
+
+/** Reads ?topic= so links like "Contact HR" preselect the right topic. */
+async function ContactFormWithTopic({ searchParams }: { searchParams: PageProps<"/[locale]/contact">["searchParams"] }) {
+  const topic = param(await searchParams, "topic", 20);
+  const defaultTopic = CONTACT_TOPICS.includes(topic as ContactTopic) ? (topic as ContactTopic) : undefined;
+  return <ContactForm key={defaultTopic ?? "none"} defaultTopic={defaultTopic} page="contact" />;
+}
+
+export default async function ContactPage({ searchParams }: PageProps<"/[locale]/contact">) {
+  const locale = await getCurrentLocale();
+  const [copy, images, offices] = await Promise.all([getPageCopy(locale), getPageImages(locale), getOffices(locale)]);
+
+  return (
+    <>
+      <PageHero image={images["contact.heroImage"]} title={copy.contact.heroTitle} layout={HERO_TITLE.contact} art={HERO_ART.contact} />
+      <main id="content">
+        <div className="py-20 lg:pt-d-388 lg:pb-d-283">
+          {offices.map((office, i) => (
+            <OfficeBlock
+              key={office.id}
+              office={office}
+              locale={locale}
+              gap={i === 0 ? 0 : (OFFICE_GAPS[i - 1] ?? 76)}
+              mapGap={i === 0 ? 83 : 43}
+              phoneTop={PHONE_TOPS[i]}
+            />
+          ))}
+        </div>
+        <Suspense fallback={<ContactForm page="contact" />}>
+          <ContactFormWithTopic searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </>
+  );
+}

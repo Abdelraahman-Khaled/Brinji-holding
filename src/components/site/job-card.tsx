@@ -1,0 +1,36 @@
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
+import type { JobSummary } from "@/lib/data";
+import { formatDate } from "@/lib/format";
+import { ROUTES } from "@/lib/site";
+
+export async function JobCard({ job, locale }: { job: JobSummary; locale: Locale }) {
+  const t = await getTranslations("common");
+  const countries = await getTranslations("countries");
+  // XD: "B2B | Aleppo, Syria"
+  const place = job.companyCountry ? `${job.city}, ${countries(job.companyCountry)}` : job.city;
+  // XD card 882×161 (design px): 35px sides · ref/date baseline 44 · title baseline 99 · company/city baseline 90 at the end ·
+  // 2px rule at 128, 746 long · "Apply" baseline 134, 12px after the rule
+  return (
+    <article className="group relative bg-white px-5 pt-4 pb-3 shadow-[3px_3px_3px_rgb(0_0_0/0.16)] transition-shadow hover:shadow-[0_10px_28px_rgb(0_0_0/0.14)] md:px-6 lg:h-d-161 lg:p-0">
+      <p className="text-[0.75rem] text-gray-text lg:absolute lg:start-d-35 lg:top-d-30 lg:text-13 lg:leading-d-21">
+        <span dir="ltr">{job.refCode}</span> | <time dateTime={job.publishedAt}>{formatDate(locale, job.publishedAt, "full")}</time>
+      </p>
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-1 lg:mt-0 lg:block">
+        <h3 className="text-25 leading-tight md:text-34 lg:absolute lg:start-d-35 lg:top-d-64 lg:text-44 lg:leading-d-44">
+          <Link href={`${ROUTES.careers}/${job.slug}`} className="after:absolute after:inset-0">
+            {job.title}
+          </Link>
+        </h3>
+        <p className="pb-1 text-[0.75rem] text-gray-text lg:absolute lg:end-d-34 lg:top-d-76 lg:pb-0 lg:text-17 lg:leading-d-17">
+          {job.companyName} | {place}
+        </p>
+      </div>
+      <div className="mt-2 flex items-center gap-3 lg:mt-0 lg:block">
+        <span aria-hidden className="h-px flex-1 bg-primary transition-colors group-hover:bg-teal-dark lg:absolute lg:start-d-35 lg:top-d-128 lg:h-d-2 lg:w-d-746" />
+        <span className="text-14 font-bold text-primary lg:absolute lg:end-d-34 lg:top-d-119 lg:text-19 lg:leading-d-19">{t("apply")}</span>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,30 @@
+# dependencies & build output (rebuilt inside the image)
+node_modules
+.next
+dist
+src/generated
+*.tsbuildinfo
+
+# local data & secrets
+.env
+.env.*
+!.env.example
+uploads
+
+# design sources (only needed for `npm run images`; output is in public/images)
+images
+
+# VCS / editor / OS
+.git
+.gitignore
+.vscode
+.idea
+.claude
+*.log
+.DS_Store
+Thumbs.db
+
+# docs & deploy helpers not needed in the image
+deploy
+README.md
+AGENTS.md

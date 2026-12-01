@@ -1,0 +1,711 @@
+/**
+ * Public data access (Server Components only).
+ *
+ * Every exported getter first calls `connection()` so pages render at request time
+ * (the database is not reachable during `next build` in Docker), then reads through a
+ * `'use cache'` function tagged per model. Admin Server Actions expire those tags with
+ * `updateTag()`, so edits show up on the next request while normal traffic is served
+ * from memory.
+ */
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
+import type { Locale } from "@/i18n/routing";
+import { prisma } from "@/lib/prisma";
+import { TAGS } from "@/lib/cache-tags";
+import { IMAGE_BLOCKS, TEXT_BLOCKS, type ImageBlockKey } from "@/content/blocks";
+import { pageCopy, legalPages, type LegalPageKey } from "@/content/pages";
+import { images } from "@/content/images.generated";
+import type { CountryKey, Localized, SiteImage } from "@/content/types";
+import type { Country, Locale as DbLocale } from "@/generated/prisma/enums";
+
+export const COUNTRY_KEYS: CountryKey[] = ["syria", "turkiye", "uae"];
+
+/* -------------------------------------------------------------------------- */
+/* Types returned to components (already localised)                           */
+/* -------------------------------------------------------------------------- */
+export interface Company {
+  id: string;
+  slug: string;
+  name: string;
+  logo: SiteImage;
+  country: CountryKey;
+  filterKey: string;
+  filterLabel: string;
+  activity: string;
+  location: string;
+  headline: string;
+  description: string;
+  website?: string;
+}
+
+export interface Partner {
+  slug: string;
+  name: string;
+  logo: SiteImage;
+  website: string;
+  countries: CountryKey[];
+  description: string;
+}
+
+export interface TimelineItem {
+  year: number;
+  title: string;
+  description: string;
+  inHero: boolean;
+}
+
+export interface Office {
+  id: string;
+  country: CountryKey;
+  name: string;
+  address: string;
+  phone: string;
+  mapQuery: string;
+}
+
+export interface Department {
+  slug: string;
+  name: string;
+}
+
+export interface PostSummary {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  cover: SiteImage;
+  publishedAt: string;
+  companySlug?: string;
+  companyName?: string;
+  country?: CountryKey;
+}
+
+export interface Post extends PostSummary {
+  contentHtml: string;
+  seoTitle: string;
+  seoDescription: string;
+  ogImage: SiteImage;
+  /** slug of the same post in every locale (hreflang + language switcher) */
+  slugs: Localized;
+}
+
+export interface JobSummary {
+  id: string;
+  refCode: string;
+  slug: string;
+  title: string;
+  city: string;
+  company: string;
+  companyName: string;
+  companyCountry?: CountryKey;
+  department: string;
+  departmentName: string;
+  summary: string;
+  employmentType: string;
+  publishedAt: string;
+  closesAt?: string;
+}
+
+export interface Job extends JobSummary {
+  descriptionHtml: string;
+  seoTitle: string;
+  seoDescription: string;
+  status: "PUBLISHED" | "CLOSED" | "DRAFT";
+  slugs: Localized;
+}
+
+export interface FilterOption {
+  value: string;
+  label: string;
+}
+
+export interface SiteSettings {
+  phone: string;
+  email: string;
+  socials: { facebook?: string; instagram?: string; linkedin?: string; x?: string; youtube?: string };
+  seoTitle: Localized;
+  seoDescription: Localized;
+  ogImage: SiteImage | null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Helpers                                                                     */
+/* -------------------------------------------------------------------------- */
+type MediaRow = { path: string; width: number; height: number; altEn: string; altAr: string } | null;
+
+const FALLBACK_IMAGE: SiteImage = images["brand/brinji-logo"];
+
+export function mediaToImage(media: MediaRow | undefined, locale: Locale, fallback: SiteImage = FALLBACK_IMAGE): SiteImage {
+  if (!media) return fallback;
+  return {
+    src: media.path,
+    width: media.width,
+    height: media.height,
+    alt: (locale === "ar" ? media.altAr : media.altEn) || undefined,
+  };
+}
+
+/** Translation for `locale`, falling back to any other locale */
+function pick<T extends { locale: DbLocale }>(rows: T[], locale: Locale): T | undefined {
+  return rows.find((r) => r.locale === locale) ?? rows[0];
+}
+
+const toFilterKey = (label: string) => label.toLowerCase().trim().replace(/\s+/g, "-");
+
+const MEDIA_SELECT = { select: { path: true, width: true, height: true, altEn: true, altAr: true } } as const;
+
+/* -------------------------------------------------------------------------- */
+/* Settings                                                                    */
+/* -------------------------------------------------------------------------- */
+const SETTINGS_DEFAULTS = {
+  phone: "+963 980 001 828",
+  email: "",
+  socials: {},
+  seoTitle: { en: "Brinji Holding: a holding company with a long-term vision", ar: "برنجي القابضة: شركة قابضة برؤية طويلة الأمد" },
+  seoDescription: {
+    en: "BRINJI Holding is a family-owned holding company, founded in 1998, bringing together specialised businesses in food and beverage manufacturing, FMCG distribution, marketing and healthcare distribution across Syria, Türkiye and the UAE.",
+    ar: "برنجي القابضة شركة عائلية قابضة تأسست عام 1998، تجمع شركات متخصصة في تصنيع الأغذية والمشروبات، وتوزيع السلع الاستهلاكية سريعة التداول، والتسويق، وتوزيع المنتجات الصحية في سوريا وتركيا والإمارات.",
+  },
+  ogImageId: null as string | null,
+};
+
+export type SettingsRecord = typeof SETTINGS_DEFAULTS;
+export const SETTINGS_KEY = "site";
+
+async function cachedSettings(): Promise<SiteSettings> {
+  "use cache";
+  cacheTag(TAGS.settings, TAGS.media);
+  cacheLife("max");
+  const row = await prisma.siteSetting.findUnique({ where: { key: SETTINGS_KEY } });
+  const value = { ...SETTINGS_DEFAULTS, ...((row?.value as Partial<SettingsRecord> | null) ?? {}) };
+  const og = value.ogImageId ? await prisma.media.findUnique({ where: { id: value.ogImageId }, ...MEDIA_SELECT }) : null;
+  return {
+    phone: value.phone,
+    email: value.email,
+    socials: value.socials,
+    seoTitle: value.seoTitle,
+    seoDescription: value.seoDescription,
+    ogImage: og ? mediaToImage(og, "en") : null,
+  };
+}
+
+export async function getSettings(): Promise<SiteSettings> {
+  await connection();
+  return cachedSettings();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Page copy & images                                                          */
+/* -------------------------------------------------------------------------- */
+type DeepLocalized<T> = T extends Localized ? string : { [K in keyof T]: DeepLocalized<T[K]> };
+
+function isLocalized(value: unknown): value is Localized {
+  return typeof value === "object" && value !== null && "en" in value && "ar" in value;
+}
+
+function resolveCopy<T>(node: T, locale: Locale, overrides: Map<string, string>, prefix = ""): DeepLocalized<T> {
+  if (isLocalized(node)) return (overrides.get(prefix) ?? node[locale]) as DeepLocalized<T>;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    out[key] = resolveCopy(value, locale, overrides, prefix ? `${prefix}.${key}` : key);
+  }
+  return out as DeepLocalized<T>;
+}
+
+async function cachedBlocks(locale: Locale) {
+  "use cache";
+  cacheTag(TAGS.content, TAGS.media);
+  cacheLife("max");
+  const rows = await prisma.contentBlock.findMany({
+    where: { locale },
+    select: { key: true, value: true, media: MEDIA_SELECT },
+  });
+  return rows;
+}
+
+export async function getPageCopy(locale: Locale) {
+  await connection();
+  const rows = await cachedBlocks(locale);
+  const overrides = new Map<string, string>();
+  const known = new Set(TEXT_BLOCKS.map((b) => b.key));
+  for (const r of rows) if (known.has(r.key) && r.value.trim() !== "") overrides.set(r.key, r.value);
+  return resolveCopy(pageCopy, locale, overrides);
+}
+
+export async function getLegalPage(locale: Locale, key: LegalPageKey) {
+  await connection();
+  const rows = await cachedBlocks(locale);
+  const overrides = new Map<string, string>();
+  for (const r of rows) if (r.key.startsWith(`legal.${key}.`) && r.value.trim() !== "") overrides.set(r.key, r.value);
+  const page = resolveCopy(legalPages[key], locale, overrides, `legal.${key}`);
+  return { title: page.title, body: page.body };
+}
+
+/** Page images: AR falls back to the EN image, which falls back to the static default. */
+export async function getPageImages(locale: Locale): Promise<Record<ImageBlockKey, SiteImage>> {
+  await connection();
+  const [own, en] = await Promise.all([cachedBlocks(locale), locale === "en" ? null : cachedBlocks("en")]);
+  const find = (rows: Awaited<ReturnType<typeof cachedBlocks>> | null, key: string) =>
+    rows?.find((r) => r.key === key && r.media)?.media ?? null;
+  const out = {} as Record<ImageBlockKey, SiteImage>;
+  for (const def of IMAGE_BLOCKS) {
+    const media = find(own, def.key) ?? find(en, def.key);
+    out[def.key as ImageBlockKey] = mediaToImage(media, locale, images[def.defaultImage]);
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Companies & partners                                                        */
+/* -------------------------------------------------------------------------- */
+async function cachedCompanies(locale: Locale): Promise<Company[]> {
+  "use cache";
+  cacheTag(TAGS.companies, TAGS.media);
+  cacheLife("max");
+  const rows = await prisma.company.findMany({
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    include: { translations: true, logo: MEDIA_SELECT },
+  });
+  return rows.map((c) => {
+    const t = pick(c.translations, locale);
+    return {
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      logo: mediaToImage(c.logo, locale),
+      country: c.country as CountryKey,
+      filterKey: toFilterKey(c.filterLabel),
+      filterLabel: c.filterLabel,
+      activity: t?.activity ?? "",
+      location: t?.location ?? "",
+      headline: t?.headline ?? c.name,
+      description: t?.description ?? "",
+      website: c.website ?? undefined,
+    };
+  });
+}
+
+export async function getCompanies(locale: Locale): Promise<Company[]> {
+  await connection();
+  return cachedCompanies(locale);
+}
+
+export async function getCompany(locale: Locale, slug: string): Promise<Company | null> {
+  const list = await getCompanies(locale);
+  return list.find((c) => c.slug === slug) ?? null;
+}
+
+/** Company chips shown in the News / Partners filter, in the XD order (other companies stay under "All"). */
+const FILTER_CHIPS = ["b2b", "b2d", "b2b-pharma", "top-brands", "b2m"];
+
+/** Filter chips: companies sharing a label (B2B Syria/Türkiye/UAE) collapse into one */
+export async function getCompanyFilters(locale: Locale): Promise<FilterOption[]> {
+  const list = await getCompanies(locale);
+  const seen = new Map<string, string>();
+  for (const c of list) if (!seen.has(c.filterKey)) seen.set(c.filterKey, c.filterLabel);
+  return FILTER_CHIPS.filter((key) => seen.has(key)).map((value) => ({ value, label: seen.get(value)! }));
+}
+
+async function companyIdsForFilter(locale: Locale, filterKey?: string): Promise<string[] | null> {
+  if (!filterKey) return null;
+  const list = await getCompanies(locale);
+  return list.filter((c) => c.filterKey === filterKey).map((c) => c.id);
+}
+
+function asCountry(value?: string): Country | undefined {
+  return COUNTRY_KEYS.includes(value as CountryKey) ? (value as Country) : undefined;
+}
+
+async function cachedPartners(locale: Locale, country: Country | undefined, companyIds: string[] | null): Promise<Partner[]> {
+  "use cache";
+  cacheTag(TAGS.partners, TAGS.companies, TAGS.media);
+  cacheLife("max");
+  const rows = await prisma.partner.findMany({
+    where: {
+      ...(country ? { countries: { has: country } } : {}),
+      ...(companyIds ? { companies: { some: { id: { in: companyIds } } } } : {}),
+    },
+    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    include: { translations: true, logo: MEDIA_SELECT },
+  });
+  return rows.map((p) => ({
+    slug: p.slug,
+    name: p.name,
+    logo: mediaToImage(p.logo, locale),
+    website: p.website,
+    countries: p.countries as CountryKey[],
+    description: pick(p.translations, locale)?.description ?? "",
+  }));
+}
+
+export async function getPartners(locale: Locale, filters: { country?: string; company?: string } = {}): Promise<Partner[]> {
+  await connection();
+  const ids = await companyIdsForFilter(locale, filters.company);
+  if (ids && ids.length === 0) return [];
+  return cachedPartners(locale, asCountry(filters.country), ids);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Timeline, offices, departments                                              */
+/* -------------------------------------------------------------------------- */
+async function cachedTimeline(locale: Locale): Promise<TimelineItem[]> {
+  "use cache";
+  cacheTag(TAGS.timeline);
+  cacheLife("max");
+  const rows = await prisma.timelineEvent.findMany({
+    orderBy: [{ order: "asc" }, { year: "asc" }],
+    include: { translations: true },
+  });
+  return rows.map((e) => {
+    const t = pick(e.translations, locale);
+    return { year: e.year, title: t?.title ?? "", description: t?.description ?? "", inHero: e.inHero };
+  });
+}
+
+export async function getTimeline(locale: Locale) {
+  await connection();
+  return cachedTimeline(locale);
+}
+
+async function cachedOffices(locale: Locale): Promise<Office[]> {
+  "use cache";
+  cacheTag(TAGS.offices);
+  cacheLife("max");
+  const rows = await prisma.office.findMany({ orderBy: [{ order: "asc" }], include: { translations: true } });
+  return rows.map((o) => {
+    const t = pick(o.translations, locale);
+    return { id: o.id, country: o.country as CountryKey, name: t?.name ?? "", address: t?.address ?? "", phone: o.phone, mapQuery: o.mapQuery };
+  });
+}
+
+export async function getOffices(locale: Locale) {
+  await connection();
+  return cachedOffices(locale);
+}
+
+async function cachedDepartments(locale: Locale): Promise<Department[]> {
+  "use cache";
+  cacheTag(TAGS.departments);
+  cacheLife("max");
+  const rows = await prisma.department.findMany({ orderBy: [{ order: "asc" }], include: { translations: true } });
+  return rows.map((d) => ({ slug: d.slug, name: pick(d.translations, locale)?.name ?? d.slug }));
+}
+
+export async function getDepartments(locale: Locale) {
+  await connection();
+  return cachedDepartments(locale);
+}
+
+/* -------------------------------------------------------------------------- */
+/* News                                                                        */
+/* -------------------------------------------------------------------------- */
+const POST_INCLUDE = {
+  translations: true,
+  cover: MEDIA_SELECT,
+  company: { select: { slug: true, name: true } },
+} as const;
+
+type PostRow = Awaited<ReturnType<typeof prisma.post.findFirst<{ include: typeof POST_INCLUDE }>>>;
+
+function summarizePost(p: NonNullable<PostRow>, locale: Locale): PostSummary {
+  const t = pick(p.translations, locale);
+  return {
+    id: p.id,
+    slug: t?.slug ?? p.id,
+    title: t?.title ?? "",
+    excerpt: t?.excerpt ?? "",
+    cover: mediaToImage(p.cover, locale, images["news/b2b-food-expo"]),
+    publishedAt: (p.publishedAt ?? p.createdAt).toISOString(),
+    companySlug: p.company?.slug,
+    companyName: p.company?.name,
+    country: (p.country as CountryKey | null) ?? undefined,
+  };
+}
+
+const PUBLISHED = { status: "PUBLISHED" as const };
+
+async function cachedPosts(
+  locale: Locale,
+  country: Country | undefined,
+  companyIds: string[] | null,
+  page: number,
+  perPage: number,
+) {
+  "use cache";
+  cacheTag(TAGS.posts, TAGS.companies, TAGS.media);
+  cacheLife("max");
+  const where = {
+    ...PUBLISHED,
+    translations: { some: { locale } },
+    ...(country ? { country } : {}),
+    ...(companyIds ? { companyId: { in: companyIds } } : {}),
+  };
+  const total = await prisma.post.count({ where });
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const current = Math.min(Math.max(1, page), pages);
+  const rows = await prisma.post.findMany({
+    where,
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    skip: (current - 1) * perPage,
+    take: perPage,
+    include: POST_INCLUDE,
+  });
+  return { items: rows.map((p) => summarizePost(p, locale)), total, page: current, pages };
+}
+
+export async function getPosts(
+  locale: Locale,
+  opts: { country?: string; company?: string; companySlug?: string; page?: number; perPage?: number } = {},
+) {
+  await connection();
+  let ids = await companyIdsForFilter(locale, opts.company);
+  if (opts.companySlug) {
+    const company = (await getCompanies(locale)).find((c) => c.slug === opts.companySlug);
+    ids = company ? [company.id] : [];
+  }
+  if (ids && ids.length === 0) return { items: [] as PostSummary[], total: 0, page: 1, pages: 1 };
+  return cachedPosts(locale, asCountry(opts.country), ids, opts.page ?? 1, opts.perPage ?? 9);
+}
+
+async function cachedPostBySlug(locale: Locale, slug: string): Promise<Post | null> {
+  "use cache";
+  cacheTag(TAGS.posts, TAGS.companies, TAGS.media);
+  cacheLife("max");
+  const row = await prisma.post.findFirst({
+    where: { ...PUBLISHED, translations: { some: { locale, slug } } },
+    include: { ...POST_INCLUDE, ogImage: MEDIA_SELECT },
+  });
+  if (!row) return null;
+  const t = row.translations.find((x) => x.locale === locale)!;
+  const summary = summarizePost(row, locale);
+  const slugs = { en: summary.slug, ar: summary.slug } as Localized;
+  for (const tr of row.translations) slugs[tr.locale as Locale] = tr.slug;
+  return {
+    ...summary,
+    contentHtml: t.contentHtml,
+    seoTitle: t.seoTitle || t.title,
+    seoDescription: t.seoDescription || t.excerpt,
+    ogImage: mediaToImage(row.ogImage ?? row.cover, locale, summary.cover),
+    slugs,
+  };
+}
+
+export async function getPostBySlug(locale: Locale, slug: string): Promise<Post | null> {
+  await connection();
+  return cachedPostBySlug(locale, safeDecode(slug));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Jobs                                                                        */
+/* -------------------------------------------------------------------------- */
+const JOB_INCLUDE = {
+  translations: true,
+  company: { select: { slug: true, name: true, country: true } },
+  department: { select: { slug: true, translations: { select: { locale: true, name: true } } } },
+} as const;
+
+type JobRow = NonNullable<Awaited<ReturnType<typeof prisma.job.findFirst<{ include: typeof JOB_INCLUDE }>>>>;
+
+function summarizeJob(j: JobRow, locale: Locale): JobSummary {
+  const t = pick(j.translations, locale);
+  return {
+    id: j.id,
+    refCode: j.refCode,
+    slug: t?.slug ?? j.id,
+    title: t?.title ?? "",
+    city: t?.city ?? "",
+    company: j.company?.slug ?? "",
+    companyName: j.company?.name ?? "Brinji Holding",
+    companyCountry: (j.company?.country as CountryKey | undefined) ?? undefined,
+    department: j.department?.slug ?? "",
+    departmentName: (j.department && pick(j.department.translations, locale)?.name) ?? "",
+    summary: t?.summary ?? "",
+    employmentType: j.employmentType,
+    publishedAt: (j.publishedAt ?? j.createdAt).toISOString(),
+    closesAt: j.closesAt?.toISOString(),
+  };
+}
+
+const OPEN_JOB = { status: "PUBLISHED" as const };
+
+async function cachedJobs(locale: Locale, q: string, city: string, department: string, skip: number, take: number | null) {
+  "use cache";
+  cacheTag(TAGS.jobs, TAGS.companies, TAGS.departments);
+  cacheLife("max");
+  const where = {
+    ...OPEN_JOB,
+    translations: {
+      some: {
+        locale,
+        ...(city ? { city } : {}),
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q, mode: "insensitive" as const } },
+                { summary: { contains: q, mode: "insensitive" as const } },
+                { city: { contains: q, mode: "insensitive" as const } },
+              ],
+            }
+          : {}),
+      },
+    },
+    ...(department ? { department: { slug: department } } : {}),
+  };
+  // The free-text search also matches the reference code and company name
+  const whereWithRef = q
+    ? {
+        OR: [
+          where,
+          { ...OPEN_JOB, translations: { some: { locale } }, refCode: { contains: q, mode: "insensitive" as const }, ...(department ? { department: { slug: department } } : {}) },
+          { ...OPEN_JOB, translations: { some: { locale, ...(city ? { city } : {}) } }, company: { name: { contains: q, mode: "insensitive" as const } }, ...(department ? { department: { slug: department } } : {}) },
+        ],
+      }
+    : where;
+  const [total, rows] = await Promise.all([
+    prisma.job.count({ where: whereWithRef }),
+    prisma.job.findMany({
+      where: whereWithRef,
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      skip,
+      ...(take ? { take } : {}),
+      include: JOB_INCLUDE,
+    }),
+  ]);
+  return { items: rows.map((j) => summarizeJob(j, locale)), total };
+}
+
+export async function getJobs(
+  locale: Locale,
+  opts: { q?: string; city?: string; department?: string; limit?: number; page?: number; perPage?: number } = {},
+) {
+  await connection();
+  const q = (opts.q ?? "").trim().slice(0, 100);
+  const perPage = opts.perPage ?? opts.limit ?? null;
+  const page = Math.max(1, opts.page ?? 1);
+  const result = await cachedJobs(locale, q, opts.city ?? "", opts.department ?? "", perPage ? (page - 1) * perPage : 0, perPage);
+  const pages = perPage ? Math.max(1, Math.ceil(result.total / perPage)) : 1;
+  return { ...result, page: Math.min(page, pages), pages };
+}
+
+async function cachedJobCities(locale: Locale) {
+  "use cache";
+  cacheTag(TAGS.jobs);
+  cacheLife("max");
+  const rows = await prisma.jobTranslation.findMany({
+    where: { locale, job: OPEN_JOB },
+    select: { city: true },
+    distinct: ["city"],
+  });
+  return rows.map((r) => r.city).sort((a, b) => a.localeCompare(b, locale));
+}
+
+export async function getJobCities(locale: Locale): Promise<string[]> {
+  await connection();
+  return cachedJobCities(locale);
+}
+
+async function cachedJobBySlug(locale: Locale, slug: string): Promise<Job | null> {
+  "use cache";
+  cacheTag(TAGS.jobs, TAGS.companies, TAGS.departments);
+  cacheLife("max");
+  const row = await prisma.job.findFirst({
+    where: { status: { in: ["PUBLISHED", "CLOSED"] }, translations: { some: { locale, slug } } },
+    include: JOB_INCLUDE,
+  });
+  if (!row) return null;
+  const t = row.translations.find((x) => x.locale === locale)!;
+  const summary = summarizeJob(row, locale);
+  const slugs = { en: summary.slug, ar: summary.slug } as Localized;
+  for (const tr of row.translations) slugs[tr.locale as Locale] = tr.slug;
+  return {
+    ...summary,
+    descriptionHtml: t.descriptionHtml,
+    seoTitle: t.seoTitle || "",
+    seoDescription: t.seoDescription || "",
+    status: row.status,
+    slugs,
+  };
+}
+
+export async function getJobBySlug(locale: Locale, slug: string): Promise<Job | null> {
+  await connection();
+  return cachedJobBySlug(locale, safeDecode(slug));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sitemap                                                                     */
+/* -------------------------------------------------------------------------- */
+async function cachedSitemapEntries() {
+  "use cache";
+  cacheTag(TAGS.posts, TAGS.jobs, TAGS.companies);
+  cacheLife("hours");
+  const [posts, jobs, companies] = await Promise.all([
+    prisma.post.findMany({
+      where: PUBLISHED,
+      select: { updatedAt: true, translations: { select: { locale: true, slug: true } } },
+    }),
+    prisma.job.findMany({
+      where: OPEN_JOB,
+      select: { updatedAt: true, translations: { select: { locale: true, slug: true } } },
+    }),
+    prisma.company.findMany({ select: { slug: true, updatedAt: true } }),
+  ]);
+  const toSlugs = (rows: { locale: string; slug: string }[]) =>
+    Object.fromEntries(rows.map((r) => [r.locale, r.slug])) as Partial<Localized>;
+  return {
+    posts: posts.map((p) => ({ slugs: toSlugs(p.translations), updatedAt: p.updatedAt.toISOString() })),
+    jobs: jobs.map((j) => ({ slugs: toSlugs(j.translations), updatedAt: j.updatedAt.toISOString() })),
+    companies: companies.map((c) => ({ slug: c.slug, updatedAt: c.updatedAt.toISOString() })),
+  };
+}
+
+export async function getSitemapEntries() {
+  await connection();
+  return cachedSitemapEntries();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Search                                                                      */
+/* -------------------------------------------------------------------------- */
+async function cachedSearchPosts(locale: Locale, q: string) {
+  "use cache";
+  cacheTag(TAGS.posts, TAGS.media);
+  cacheLife("hours");
+  const rows = await prisma.post.findMany({
+    where: {
+      ...PUBLISHED,
+      translations: {
+        some: {
+          locale,
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { excerpt: { contains: q, mode: "insensitive" } },
+            { contentHtml: { contains: q, mode: "insensitive" } },
+          ],
+        },
+      },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: 24,
+    include: POST_INCLUDE,
+  });
+  return rows.map((p) => summarizePost(p, locale));
+}
+
+export async function searchSite(locale: Locale, query: string) {
+  await connection();
+  const q = query.trim();
+  if (q.length < 2) return { posts: [] as PostSummary[], jobs: [] as JobSummary[] };
+  const [posts, { items }] = await Promise.all([cachedSearchPosts(locale, q.slice(0, 100)), getJobs(locale, { q, limit: 24 })]);
+  return { posts, jobs: items };
+}
+
+/* -------------------------------------------------------------------------- */
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "nav": {
+    "holding": "The Holding",
+    "businesses": "Our Businesses",
+    "partners": "Partners",
+    "news": "News & Media",
+    "careers": "Careers",
+    "contact": "Contact",
+    "menu": "Menu",
+    "close": "Close menu",
+    "primary": "Main navigation",
+    "skip": "Skip to content"
+  },
+  "utility": {
+    "call": "Call us",
+    "language": "العربية",
+    "languageLabel": "Switch to Arabic",
+    "search": "Search"
+  },
+  "common": {
+    "readMore": "Read More",
+    "backToTop": "Back to top",
+    "knowMore": "Know more",
+    "visitWebsite": "Visit website",
+    "apply": "Apply",
+    "viewMoreJobs": "View more jobs",
+    "backToNews": "Back to News & Media",
+    "backToCareers": "Back to Careers",
+    "backToBusinesses": "Back to Our Businesses",
+    "filter": "Filter",
+    "all": "All",
+    "noResults": "Nothing matches these filters yet.",
+    "published": "Published",
+    "relatedNews": "Related news",
+    "share": "Share",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {total}"
+  },
+  "countries": {
+    "syria": "Syria",
+    "turkiye": "Türkiye",
+    "uae": "UAE"
+  },
+  "stats": {
+    "founded": "Founded",
+    "companies": "Group companies",
+    "countries": "Countries of presence"
+  },
+  "careers": {
+    "searchPlaceholder": "What job are you looking for?",
+    "searchButton": "Search jobs",
+    "selectCity": "Select city",
+    "selectDepartment": "Select department",
+    "allCities": "All cities",
+    "allDepartments": "All departments",
+    "latestJobs": "Latest Jobs",
+    "departments": "Overview Of Our Departments",
+    "ref": "Ref.",
+    "location": "Location",
+    "department": "Department",
+    "company": "Company",
+    "postedOn": "Posted on",
+    "noJobs": "No open positions match your search right now.",
+    "apply": {
+      "title": "Apply for this position",
+      "intro": "Send us your details and CV. Our HR team reviews every application.",
+      "fullName": "Full Name",
+      "email": "Email",
+      "phone": "Phone",
+      "message": "Message (optional)",
+      "cv": "CV / résumé",
+      "cvHint": "PDF, DOC or DOCX, up to 5 MB",
+      "chooseFile": "Choose file",
+      "noFile": "No file chosen",
+      "consent": "I agree that Brinji Holding may store my details and CV to review this application.",
+      "submit": "Submit application",
+      "submitting": "Sending…",
+      "success": "Thank you! Your application has been received. We will contact you if your profile matches the role.",
+      "another": "Back to all jobs",
+      "errors": {
+        "required": "This field is required",
+        "email": "Enter a valid email address",
+        "phone": "Enter a valid phone number",
+        "tooLong": "This is too long",
+        "consent": "Please accept to continue",
+        "cvRequired": "Please attach your CV",
+        "cvType": "Use a PDF, DOC or DOCX file",
+        "cvSize": "The file must be 5 MB or smaller",
+        "rateLimited": "Too many applications from your connection. Please try again later.",
+        "closed": "This position is no longer accepting applications.",
+        "generic": "Your application could not be sent. Please try again.",
+        "invalid": "Please check the highlighted fields."
+      }
+    },
+    "closesOn": "Applications close on",
+    "closed": "This position is closed.",
+    "type": "Employment type",
+    "employmentTypes": {
+      "FULL_TIME": "Full-time",
+      "PART_TIME": "Part-time",
+      "CONTRACTOR": "Contract",
+      "TEMPORARY": "Temporary",
+      "INTERN": "Internship"
+    }
+  },
+  "contact": {
+    "address": "Address",
+    "phone": "Phone",
+    "openMap": "Open in Google Maps",
+    "mapTitle": "Map of our {country} office"
+  },
+  "form": {
+    "title": "Contact Form",
+    "topic": "Select Topic",
+    "topics": {
+      "general": "General enquiry",
+      "partnership": "Partnership opportunity",
+      "supplier": "Supplier / manufacturer",
+      "media": "Media & press",
+      "careers": "Careers"
+    },
+    "fullName": "Full Name",
+    "email": "Email",
+    "phone": "Phone",
+    "message": "Message",
+    "send": "Send",
+    "sending": "Sending…",
+    "success": "Thank you — your message has been received. Our team will get back to you soon.",
+    "sendAnother": "Send another message",
+    "errors": {
+      "required": "This field is required",
+      "email": "Enter a valid email address",
+      "phone": "Enter a valid phone number",
+      "tooShort": "Please add a little more detail",
+      "tooLong": "This is too long",
+      "topic": "Please choose a topic",
+      "rateLimited": "Too many messages from your connection. Please try again in a few minutes.",
+      "generic": "Your message could not be sent. Please try again."
+    }
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search news and jobs…",
+    "submit": "Search",
+    "results": "{count, plural, =0 {No results} one {# result} other {# results}} for “{query}”",
+    "news": "News & Media",
+    "jobs": "Jobs",
+    "hint": "Type a keyword to search news and open positions."
+  },
+  "footer": {
+    "tagline": "Let’s Build Long-term Value Together",
+    "presence": "Syria | Türkiye | UAE",
+    "copyright": "© {year} Brinji Holding.",
+    "cookies": "Cookie notice",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you are looking for has moved or no longer exists.",
+    "home": "Back to home"
+  },
+  "meta": {
+    "siteName": "Brinji Holding",
+    "defaultTitle": "Brinji Holding: a holding company with a long-term vision",
+    "defaultDescription": "BRINJI Holding is a family-owned holding company, founded in 1998, bringing together specialised businesses in food and beverage manufacturing, FMCG distribution, marketing and healthcare distribution across Syria, Türkiye and the UAE."
+  }
+}

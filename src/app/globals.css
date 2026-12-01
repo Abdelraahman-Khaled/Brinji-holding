@@ -1,26 +1,354 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* ------------------------------------------------------------------ */
+/* Brand tokens                                                        */
+/* ------------------------------------------------------------------ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Palette (from the design system) */
+  --brand-primary: #a7815f; /* gold/brown: headings, buttons, dividers, logo */
+  --brand-teal-dark: #083733; /* hero, footer, nav headings, search borders */
+  --brand-teal-darker: #033934; /* secondary teal inside hero & footer */
+  --brand-white: #ffffff;
+  --brand-gray-light: #f7f7f7; /* section backgrounds */
+  --brand-gray-text: #707070; /* body text, card copy, descriptions, light borders */
+  --brand-gray-mid: #797979; /* XD: page intros, filters, form placeholders, office details, departments */
+
+  /* shadcn semantic variables mapped onto the brand palette */
+  --background: var(--brand-white);
+  --foreground: var(--brand-gray-text);
+  --card: var(--brand-white);
+  --card-foreground: var(--brand-gray-text);
+  --popover: var(--brand-white);
+  --popover-foreground: var(--brand-gray-text);
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-white);
+  --secondary: var(--brand-teal-dark);
+  --secondary-foreground: var(--brand-white);
+  --muted: var(--brand-gray-light);
+  --muted-foreground: var(--brand-gray-text);
+  --accent: var(--brand-gray-light);
+  --accent-foreground: var(--brand-teal-dark);
+  --destructive: #b42318;
+  --border: color-mix(in srgb, var(--brand-gray-text) 30%, transparent);
+  --input: color-mix(in srgb, var(--brand-gray-text) 40%, transparent);
+  --ring: var(--brand-primary);
+  --radius: 0rem;
+
+  /* Font family switched per locale (see [locale]/layout.tsx) */
+  --font-body: var(--font-redaction), Georgia, "Times New Roman", serif;
+}
+
+html[lang="ar"] {
+  --font-body: var(--font-naskh), var(--font-redaction), Tahoma, serif;
 }
 
 @theme inline {
+  /* Brand colors → bg-primary, text-teal-dark, bg-gray-light, text-gray-text … */
+  --color-primary: var(--brand-primary);
+  --color-teal-dark: var(--brand-teal-dark);
+  --color-teal-darker: var(--brand-teal-darker);
+  --color-white: var(--brand-white);
+  --color-gray-light: var(--brand-gray-light);
+  --color-gray-text: var(--brand-gray-text);
+  --color-gray-mid: var(--brand-gray-mid);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-body);
+
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  /* Type scale from the design (desktop size, fluid down to mobile) */
+  --text-14: 0.875rem; /* body */
+  --text-14--line-height: 1.6;
+  --text-18: 1.125rem;
+  --text-18--line-height: 1.6;
+  --text-20: 1.25rem; /* nav, buttons */
+  --text-20--line-height: 1.4;
+  --text-21: 1.3125rem; /* italic accent */
+  --text-24: 1.5rem; /* italic accent */
+  --text-25: clamp(1.25rem, 1.1rem + 0.5vw, 1.5625rem);
+  --text-25--line-height: 1.35;
+  --text-34: clamp(1.5rem, 1.2rem + 1vw, 2.125rem);
+  --text-34--line-height: 1.25;
+  --text-40: clamp(1.875rem, 1.5rem + 1.25vw, 2.5rem);
+  --text-40--line-height: 1.15;
+  --text-54: clamp(2.125rem, 1.5rem + 2.2vw, 3.375rem);
+  --text-54--line-height: 1.1;
+  --text-75: clamp(2.5rem, 1.6rem + 3.4vw, 4.6875rem);
+  --text-75--line-height: 1.05;
+  --text-85: clamp(2.75rem, 1.6rem + 4vw, 5.3125rem);
+  --text-85--line-height: 1;
+  /* design sizes (XD px at 1920) */
+  --text-13: 0.8125rem;
+  --text-13--line-height: 1.6;
+  --text-16: 1rem;
+  --text-16--line-height: 1.6;
+  --text-17: 1.0625rem; /* job card company / city */
+  --text-17--line-height: 1.5;
+  --text-19: 1.1875rem;
+  --text-19--line-height: 1.4;
+  --text-22: 1.375rem;
+  --text-22--line-height: 1.4;
+  --text-30: clamp(1.375rem, 1.1893rem + 0.762vw, 1.875rem);
+  --text-30--line-height: 1.25;
+  --text-44: clamp(1.75rem, 1.3786rem + 1.524vw, 2.75rem);
+  --text-44--line-height: 1.15;
+  --text-52: clamp(1.875rem, 1.3643rem + 2.095vw, 3.25rem);
+  --text-52--line-height: 1.1;
+  --text-60: clamp(2.125rem, 1.5214rem + 2.476vw, 3.75rem);
+  --text-60--line-height: 1.1;
+  --text-68: clamp(2.25rem, 1.5071rem + 3.048vw, 4.25rem);
+  --text-68--line-height: 1.05;
+  --text-73: clamp(2.375rem, 1.5625rem + 3.333vw, 4.5625rem);
+  --text-73--line-height: 1.1;
+  --text-81: clamp(2.5rem, 1.5482rem + 3.905vw, 5.0625rem);
+  --text-81--line-height: 1;
+  --text-118: clamp(3.125rem, 1.5464rem + 6.476vw, 7.375rem);
+  --text-118--line-height: 0.95;
+  --text-128: clamp(3.5rem, 1.8286rem + 6.857vw, 8rem);
+  --text-128--line-height: 0.95;
+  --text-150: clamp(3.625rem, 1.4893rem + 8.762vw, 9.375rem);
+  --text-150--line-height: 0.9;
+  --text-151: clamp(3.625rem, 1.4661rem + 8.857vw, 9.4375rem);
+  --text-151--line-height: 0.95;
+  --text-hero: clamp(3.5rem, 1.5rem + 7vw, 8.75rem); /* "Companies", "vision" display words */
+  --text-hero--line-height: 0.95;
+
+  --container-site: 83.75rem; /* 1340px content width from the mockups */
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-14 text-foreground antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-bold text-primary;
+  }
+  /* Arabic has no true italic: accent phrases stay upright */
+  html[lang="ar"] .italic,
+  html[lang="ar"] em {
+    font-style: normal;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand-primary) 30%, transparent);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilities                                                           */
+/* ------------------------------------------------------------------ */
+@utility container-site {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--container-site);
+  padding-inline: 1rem;
+  @media (width >= 48rem) {
+    padding-inline: 2rem;
+  }
+  @media (width >= 90rem) {
+    padding-inline: 0;
+  }
+}
+
+/* Gold title sitting on a full-width line ("Latest Jobs", "SYRIA", …) */
+@utility title-on-line {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0.08em;
+    height: 4px;
+    background: var(--brand-primary);
+    z-index: 0;
+  }
+  & > * {
+    position: relative;
+    z-index: 1;
+    line-height: 0.8;
+  }
+}
+
+/* Rich text (blog posts, legal pages) */
+@utility prose-brand {
+  color: var(--brand-gray-text);
+  font-size: var(--text-18);
+  line-height: 1.75;
+  & h2 {
+    font-size: var(--text-34);
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+  }
+  & h3 {
+    font-size: var(--text-25);
+    margin-top: 2rem;
+    margin-bottom: 0.75rem;
+  }
+  & p {
+    margin-bottom: 1.25rem;
+  }
+  & a {
+    color: var(--brand-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & ul {
+    list-style: disc;
+    padding-inline-start: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  & ol {
+    list-style: decimal;
+    padding-inline-start: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  & blockquote {
+    border-inline-start: 3px solid var(--brand-primary);
+    padding-inline-start: 1rem;
+    font-style: italic;
+    color: var(--brand-teal-dark);
+  }
+  & img {
+    margin-block: 1.5rem;
+    max-width: 100%;
+    height: auto;
+  }
+  & strong {
+    color: var(--brand-teal-dark);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin dashboard                                                     */
+/* ------------------------------------------------------------------ */
+.admin-root {
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --foreground: #2b2b2b;
+}
+.admin-root body {
+  @apply bg-gray-light text-14;
+}
+/* Arabic inputs in the dashboard use the site's Arabic face */
+.admin-root [dir="rtl"] {
+  font-family: var(--font-naskh), Tahoma, sans-serif;
+}
+.admin-root h1,
+.admin-root h2,
+.admin-root h3 {
+  @apply text-teal-dark;
+}
+/* Tiptap editor */
+.tiptap-content .ProseMirror {
+  min-height: 16rem;
+  outline: none;
+  padding: 1rem 1.25rem;
+}
+.tiptap-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--brand-gray-text) 60%, transparent);
+}
+.tiptap-content .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--brand-primary);
+}
+
+/* ------------------------------------------------------------------ */
+/* Design pixels: 1 = 1px of the 1920px XD artboard, scaled down on    */
+/* narrower screens (exact at 1920). Used with lg: only, e.g. lg:pt-d-180 */
+/* ------------------------------------------------------------------ */
+:root {
+  --u: min(1px, calc(100vw / 1920));
+}
+@utility mt-d-* { margin-top: calc(var(--u) * --value(integer)); }
+@utility mb-d-* { margin-bottom: calc(var(--u) * --value(integer)); }
+@utility ms-d-* { margin-inline-start: calc(var(--u) * --value(integer)); }
+@utility me-d-* { margin-inline-end: calc(var(--u) * --value(integer)); }
+@utility pt-d-* { padding-top: calc(var(--u) * --value(integer)); }
+@utility pb-d-* { padding-bottom: calc(var(--u) * --value(integer)); }
+@utility ps-d-* { padding-inline-start: calc(var(--u) * --value(integer)); }
+@utility pe-d-* { padding-inline-end: calc(var(--u) * --value(integer)); }
+@utility px-d-* { padding-inline: calc(var(--u) * --value(integer)); }
+@utility py-d-* { padding-block: calc(var(--u) * --value(integer)); }
+@utility p-d-* { padding: calc(var(--u) * --value(integer)); }
+@utility gap-d-* { gap: calc(var(--u) * --value(integer)); }
+@utility gap-x-d-* { column-gap: calc(var(--u) * --value(integer)); }
+@utility gap-y-d-* { row-gap: calc(var(--u) * --value(integer)); }
+@utility w-d-* { width: calc(var(--u) * --value(integer)); }
+@utility h-d-* { height: calc(var(--u) * --value(integer)); }
+@utility size-d-* { width: calc(var(--u) * --value(integer)); height: calc(var(--u) * --value(integer)); }
+@utility max-w-d-* { max-width: calc(var(--u) * --value(integer)); }
+@utility min-h-d-* { min-height: calc(var(--u) * --value(integer)); }
+@utility top-d-* { top: calc(var(--u) * --value(integer)); }
+@utility bottom-d-* { bottom: calc(var(--u) * --value(integer)); }
+@utility start-d-* { inset-inline-start: calc(var(--u) * --value(integer)); }
+@utility end-d-* { inset-inline-end: calc(var(--u) * --value(integer)); }
+@utility leading-d-* { --tw-leading: calc(var(--u) * --value(integer)); line-height: calc(var(--u) * --value(integer)); }
+
+/* ------------------------------------------------------------------ */
+/* Arabic typography: Noto Naskh has tall letters with dots and marks  */
+/* above and below the line, so the line heights tuned for Redaction   */
+/* are too tight. Body text gets 1.8, headings 1.35 (Arabic only; the  */
+/* English layout keeps the XD values). Opt out with data-keep-leading */
+/* ------------------------------------------------------------------ */
+html[lang="ar"] :is(p, dd, dt, li, blockquote, label, input, textarea, select):not(:is(h1, h2, h3, h4) *):not([data-keep-leading]) {
+  line-height: 1.8;
+}
+html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]),
+html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]) * {
+  line-height: 1.35;
+}
+/* short labels and links that wrap (stat labels, card links) */
+html[lang="ar"] :is(dd, a, span)[class*="leading-tight"],
+html[lang="ar"] :is(dd, a, span)[class*="leading-snug"] {
+  line-height: 1.5;
 }

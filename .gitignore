@@ -39,3 +39,22 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# uploaded media (docker volume)
+/uploads
+
+# prisma generated client
+/src/generated
+
+# bundled seed (Docker)
+/dist
+
+# design source (large, kept outside the repo)
+*.xd
+
+# design mockups used only for visual comparison
+/public/images/ui/
+
+# AI assistant / agent tooling (skills, local settings)
+/.claude/
+/.agents/
