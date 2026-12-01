@@ -79,7 +79,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
       className={cn(redaction.variable, locale === "ar" && notoNaskh.variable)}
       suppressHydrationWarning
     >
-      <body className="flex min-h-dvh flex-col">
+      <body className="site-scale flex min-h-dvh flex-col">
         <NextIntlClientProvider>
           <DirectionProvider dir={dir}>
             <MotionProvider>

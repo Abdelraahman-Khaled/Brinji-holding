@@ -332,7 +332,7 @@ html[lang="ar"] {
 @utility bottom-d-* { bottom: calc(var(--u) * --value(integer)); }
 @utility start-d-* { inset-inline-start: calc(var(--u) * --value(integer)); }
 @utility end-d-* { inset-inline-end: calc(var(--u) * --value(integer)); }
-@utility leading-d-* { --tw-leading: calc(var(--u) * --value(integer)); line-height: calc(var(--u) * --value(integer)); }
+@utility leading-d-* { --tw-leading: max(calc(var(--u) * --value(integer)), 1em); line-height: max(calc(var(--u) * --value(integer)), 1em); }
 
 /* ------------------------------------------------------------------ */
 /* Arabic typography: Noto Naskh has tall letters with dots and marks  */
@@ -351,4 +351,48 @@ html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]) * {
 html[lang="ar"] :is(dd, a, span)[class*="leading-tight"],
 html[lang="ar"] :is(dd, a, span)[class*="leading-snug"] {
   line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop scaling (public site only, body.site-scale): from 1024px up */
+/* the text scales with the design-pixel unit like everything else, so */
+/* the whole page scales as one piece at any width or browser zoom (no */
+/* text overflowing its box). Small sizes keep a readable minimum.     */
+/* ------------------------------------------------------------------ */
+@media (width >= 64rem) {
+  .site-scale {
+    --text-13: max(12px, calc(var(--u) * 13));
+    --text-14: max(12px, calc(var(--u) * 14));
+    --text-16: max(13px, calc(var(--u) * 16));
+    --text-17: max(13px, calc(var(--u) * 17));
+    --text-18: max(13px, calc(var(--u) * 18));
+    --text-19: max(14px, calc(var(--u) * 19));
+    --text-20: max(14px, calc(var(--u) * 20));
+    --text-21: max(14px, calc(var(--u) * 21));
+    --text-22: max(14px, calc(var(--u) * 22));
+    --text-24: max(15px, calc(var(--u) * 24));
+    --text-25: max(15px, calc(var(--u) * 25));
+    --text-30: max(16px, calc(var(--u) * 30));
+    --text-34: max(16px, calc(var(--u) * 34));
+    --text-40: max(18px, calc(var(--u) * 40));
+    --text-44: max(18px, calc(var(--u) * 44));
+    --text-52: calc(var(--u) * 52);
+    --text-54: calc(var(--u) * 54);
+    --text-60: calc(var(--u) * 60);
+    --text-68: calc(var(--u) * 68);
+    --text-73: calc(var(--u) * 73);
+    --text-75: calc(var(--u) * 75);
+    --text-81: calc(var(--u) * 81);
+    --text-85: calc(var(--u) * 85);
+    --text-118: calc(var(--u) * 118);
+    --text-128: calc(var(--u) * 128);
+    --text-150: calc(var(--u) * 150);
+    --text-151: calc(var(--u) * 151);
+    --text-hero: calc(var(--u) * 140);
+  }
+  /* the content column scales with the design too (1340px of the 1920px artboard) */
+  .site-scale .container-site {
+    max-width: calc(var(--u) * 1340);
+    padding-inline: 0;
+  }
 }

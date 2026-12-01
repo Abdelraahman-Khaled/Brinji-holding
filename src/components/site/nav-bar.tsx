@@ -39,7 +39,7 @@ export function NavBar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative py-2 text-[1.0625rem] font-bold text-teal-dark transition-colors hover:text-primary lg:py-0 lg:leading-d-28 xl:text-20",
+                "relative py-2 text-[1.0625rem] font-bold text-teal-dark transition-colors hover:text-primary lg:py-0 lg:text-20 lg:leading-d-28",
                 "after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-center after:scale-x-0 after:bg-teal-dark after:transition-transform after:duration-300 hover:after:scale-x-100",
                 active && "after:scale-x-100",
               )}
