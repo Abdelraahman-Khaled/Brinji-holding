@@ -17,13 +17,15 @@ export const redaction = localFont({
   fallback: ["Georgia", "Times New Roman", "serif"],
 });
 
-/** Arabic: Redaction has no Arabic glyphs, so Arabic pages use Noto Naskh Arabic */
-export const notoNaskh = localFont({
+/** Arabic: Almarai (Redaction has no Arabic glyphs) */
+export const almarai = localFont({
   src: [
-    { path: "../../fonts/noto-naskh-arabic-arabic-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "../../fonts/noto-naskh-arabic-arabic-700-normal.woff2", weight: "700", style: "normal" },
+    { path: "../../fonts/almarai-arabic-300-normal.woff2", weight: "300", style: "normal" },
+    { path: "../../fonts/almarai-arabic-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../../fonts/almarai-arabic-700-normal.woff2", weight: "700", style: "normal" },
+    { path: "../../fonts/almarai-arabic-800-normal.woff2", weight: "800", style: "normal" },
   ],
-  variable: "--font-naskh",
+  variable: "--font-arabic",
   display: "swap",
-  fallback: ["Tahoma", "serif"],
+  fallback: ["Tahoma", "sans-serif"],
 });

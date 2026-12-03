@@ -41,7 +41,7 @@
 }
 
 html[lang="ar"] {
-  --font-body: var(--font-naskh), var(--font-redaction), Tahoma, serif;
+  --font-body: var(--font-arabic), var(--font-redaction), Tahoma, sans-serif;
 }
 
 @theme inline {
@@ -194,6 +194,12 @@ html[lang="ar"] {
   @media (width >= 90rem) {
     padding-inline: 0;
   }
+  /* desktop: the content column scales with the design (1340px of the 1920px artboard). Kept inside
+     the utility so elements that set their own width (lg:w-…, lg:max-w-none) still win. */
+  @media (width >= 64rem) {
+    max-width: calc(var(--u) * 1340);
+    padding-inline: 0;
+  }
 }
 
 /* Gold title sitting on a full-width line ("Latest Jobs", "SYRIA", …) */
@@ -278,7 +284,7 @@ html[lang="ar"] {
 }
 /* Arabic inputs in the dashboard use the site's Arabic face */
 .admin-root [dir="rtl"] {
-  font-family: var(--font-naskh), Tahoma, sans-serif;
+  font-family: var(--font-arabic), Tahoma, sans-serif;
 }
 .admin-root h1,
 .admin-root h2,
@@ -335,13 +341,24 @@ html[lang="ar"] {
 @utility leading-d-* { --tw-leading: max(calc(var(--u) * --value(integer)), 1em); line-height: max(calc(var(--u) * --value(integer)), 1em); }
 
 /* ------------------------------------------------------------------ */
-/* Arabic typography: Noto Naskh has tall letters with dots and marks  */
-/* above and below the line, so the line heights tuned for Redaction   */
+/* Arabic typography: Arabic letters carry dots and marks above and    */
+/* below the line, so the line heights tuned for Redaction             */
 /* are too tight. Body text gets 1.8, headings 1.35 (Arabic only; the  */
 /* English layout keeps the XD values). Opt out with data-keep-leading */
 /* ------------------------------------------------------------------ */
-html[lang="ar"] :is(p, dd, dt, li, blockquote, label, input, textarea, select):not(:is(h1, h2, h3, h4) *):not([data-keep-leading]) {
+html[lang="ar"] :is(p, dd, dt, li, blockquote, label, textarea):not(:is(h1, h2, h3, h4) *):not([data-keep-leading]) {
   line-height: 1.8;
+}
+/* single-line fields have a fixed height: a tall line would clip the text, so they keep a compact one */
+html[lang="ar"] :is(input, select) {
+  line-height: 1.35;
+}
+/* the 86px contact-form fields: Arabic needs more room below the baseline than the XD's Latin padding */
+@media (width >= 64rem) {
+  html[lang="ar"] :is(input, select)[class*="lg:pt-d-42"] {
+    padding-top: calc(var(--u) * 30);
+    padding-bottom: calc(var(--u) * 18);
+  }
 }
 html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]),
 html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]) * {
@@ -389,10 +406,5 @@ html[lang="ar"] :is(dd, a, span)[class*="leading-snug"] {
     --text-150: calc(var(--u) * 150);
     --text-151: calc(var(--u) * 151);
     --text-hero: calc(var(--u) * 140);
-  }
-  /* the content column scales with the design too (1340px of the 1920px artboard) */
-  .site-scale .container-site {
-    max-width: calc(var(--u) * 1340);
-    padding-inline: 0;
   }
 }

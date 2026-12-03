@@ -25,9 +25,9 @@ export function TitleOnLine({
     <div
       className={cn(
         "relative text-center [--bar-h:4px] lg:[--bar-h:calc(var(--u)*10)]",
-        // Latin: the rule starts just above the baseline (XD). Arabic: Naskh dots and descenders go deeper,
-        // so the rule sits below them instead of covering them.
-        "[--bar-top:calc(0.8em-var(--u)*var(--bar-o))] [&:lang(ar)]:[--bar-top:1.18em]",
+        // Latin: the rule starts just above the baseline (XD). Arabic (Almarai): dots and marks below the
+        // line reach ~1.09em (the hamza of إ), so the rule starts just under them instead of covering them.
+        "[--bar-top:calc(0.8em-var(--u)*var(--bar-o))] [&:lang(ar)]:[--bar-top:1.12em]",
         "h-[calc(var(--bar-top)+var(--bar-h))]",
         className,
       )}

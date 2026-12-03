@@ -53,7 +53,7 @@ async function NewsResults({
       {result.items.length ? (
         <RevealGroup
           key={`${current.country}-${current.company}-${result.page}`}
-          className="mx-auto mt-16 grid max-w-[76rem] gap-8 sm:grid-cols-2 lg:relative lg:left-1/2 lg:mt-d-198 lg:w-d-1458 lg:max-w-none lg:-translate-x-1/2 lg:grid-cols-[repeat(3,calc(var(--u)*458))] lg:gap-x-d-42 lg:gap-y-d-46"
+          className="mx-auto mt-16 grid max-w-[76rem] gap-8 sm:grid-cols-2 lg:mt-d-198 lg:max-w-none lg:grid-cols-3 lg:gap-x-d-42 lg:gap-y-d-46"
         >
           {result.items.map((post) => (
             <RevealItem key={post.id} className="h-full">
@@ -76,7 +76,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/[locale]/ne
   return (
     <>
       <PageHero image={images["news.heroImage"]} title={copy.news.heroTitle} layout={HERO_TITLE.news} art={HERO_ART.news} />
-      {/* XD (design px): intro 605 wide, 146px below the nav · filter 100 below · cards 458 wide, 42 / 46 apart, 198 below the filter · 198 before the footer */}
+      {/* XD (design px): intro 605 wide, 146px below the nav · filter 100 below · three cards per row in the content column, 42 / 46 apart, 198 below the filter · 198 before the footer */}
       <main id="content" className="container-site py-20 lg:pt-d-146 lg:pb-d-198">
         <Reveal>
           <p className="mx-auto mb-14 max-w-2xl text-center text-14 leading-relaxed text-gray-mid md:text-18 lg:mb-d-100 lg:max-w-d-605 lg:text-25 lg:leading-d-30">{copy.news.intro}</p>

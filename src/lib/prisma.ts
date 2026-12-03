@@ -3,9 +3,22 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
 function createClient() {
-  const connectionString = process.env.DATABASE_URL;
+  // On Vercel, prefer the pooled URL from the Prisma Postgres integration: many short-lived serverless
+  // instances share the pooler instead of each holding direct connections. Migrations (prisma.config.ts)
+  // keep using the direct DATABASE_URL.
+  const connectionString = (process.env.VERCEL && process.env.DATABASE_URL_POOLED) || process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString,
+      // remote databases close idle connections: close ours first (and keep live ones alive), so a
+      // query never lands on a connection the server already dropped
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+      keepAlive: true,
+      max: process.env.VERCEL ? 3 : 10,
+    }),
+  });
 }
 
 // One client per process, reused across hot reloads in development

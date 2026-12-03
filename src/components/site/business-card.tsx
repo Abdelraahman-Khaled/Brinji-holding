@@ -27,7 +27,7 @@ export async function BusinessCard({ company }: { company: Company }) {
   return (
     <article
       id={company.slug}
-      className="group relative flex h-full flex-col bg-white p-8 shadow-[3px_3px_3px_rgb(0_0_0/0.16)] transition-shadow duration-300 hover:shadow-[0_12px_32px_rgb(0_0_0/0.14)] lg:h-d-555 lg:ps-d-39 lg:pe-d-40 lg:pt-d-35 lg:pb-d-57"
+      className="group relative flex h-full flex-col bg-white p-8 shadow-[3px_3px_3px_rgb(0_0_0/0.16)] transition-shadow duration-300 hover:shadow-[0_12px_32px_rgb(0_0_0/0.14)] lg:min-h-d-555 lg:ps-d-39 lg:pe-d-40 lg:pt-d-35 lg:pb-d-57"
     >
       <div className="flex h-44 items-center justify-center lg:relative lg:h-d-290 lg:shrink-0">
         <Img

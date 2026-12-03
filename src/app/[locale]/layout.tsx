@@ -12,7 +12,7 @@ import { getCurrentLocale } from "@/lib/locale";
 import { SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { OG, shareImage } from "@/content/og";
-import { notoNaskh, redaction } from "../fonts";
+import { almarai, redaction } from "../fonts";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -76,7 +76,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
     <html
       lang={locale}
       dir={dir}
-      className={cn(redaction.variable, locale === "ar" && notoNaskh.variable)}
+      className={cn(redaction.variable, locale === "ar" && almarai.variable)}
       suppressHydrationWarning
     >
       <body className="site-scale flex min-h-dvh flex-col">

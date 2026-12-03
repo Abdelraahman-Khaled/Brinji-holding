@@ -9,9 +9,9 @@ import { Img } from "./img";
 export async function NewsCard({ post, locale }: { post: PostSummary; locale: Locale }) {
   const t = await getTranslations("common");
   const href = `${ROUTES.news}/${post.slug}`;
-  // XD card 458×764 (design px): photo 372×316 at 43/33 · title baseline 407 · excerpt baseline 591 · Read More baseline 722, end-aligned
+  // XD card (design px; 458×764 in the XD, now one third of the content column): photo 372:316 at 43/33 · title baseline 407 · excerpt baseline 591 · Read More baseline 722, end-aligned
   return (
-    <article className="group relative flex h-full flex-col bg-white p-6 shadow-[3px_3px_3px_rgb(0_0_0/0.16)] transition-shadow duration-300 hover:shadow-[0_10px_30px_rgb(0_0_0/0.14)] lg:min-h-d-764 lg:px-d-43 lg:pt-d-33 lg:pb-d-34">
+    <article className="group relative flex h-full flex-col bg-white p-6 shadow-[3px_3px_3px_rgb(0_0_0/0.16)] transition-shadow duration-300 hover:shadow-[0_10px_30px_rgb(0_0_0/0.14)] lg:min-h-d-730 lg:px-d-43 lg:pt-d-33 lg:pb-d-34">
       <div className="relative aspect-[372/316] overflow-hidden bg-gray-light">
         <Img
           src={post.cover}

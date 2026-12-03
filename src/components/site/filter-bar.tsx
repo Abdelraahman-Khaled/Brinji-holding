@@ -27,7 +27,7 @@ export async function FilterBar({ basePath, countries, companies, current }: Fil
       scroll={false}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "whitespace-nowrap px-1 py-1 transition-colors hover:text-primary lg:p-0 lg:leading-d-22",
+        "inline-block whitespace-nowrap px-1 py-1.5 transition-colors hover:text-primary lg:p-0 lg:leading-d-22",
         // XD: all chips #797979 regular; the selected one only changes colour
         active ? "text-primary" : "text-gray-mid",
       )}
