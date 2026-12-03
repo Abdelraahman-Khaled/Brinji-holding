@@ -85,7 +85,7 @@ export default async function PostPage({ params }: PageProps<"/[locale]/news/[sl
             <p className="mt-5 text-18 leading-relaxed text-teal-dark">{post.excerpt}</p>
           </Reveal>
           <div className="relative mt-10 aspect-[372/316] max-h-[34rem] w-full overflow-hidden bg-gray-light sm:aspect-[16/10]">
-            <Img src={post.cover} alt={post.title} fill priority sizes="(min-width: 832px) 832px, 100vw" className="object-cover" />
+            <Img src={post.cover} alt={post.title} fill sizes="(min-width: 832px) 832px, 100vw" className="object-cover" />
           </div>
           <div className="prose-brand mt-10" dangerouslySetInnerHTML={{ __html: post.contentHtml }} />
         </article>

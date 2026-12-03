@@ -76,6 +76,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
     <html
       lang={locale}
       dir={dir}
+      data-scroll-behavior="smooth"
       className={cn(redaction.variable, locale === "ar" && almarai.variable)}
       suppressHydrationWarning
     >

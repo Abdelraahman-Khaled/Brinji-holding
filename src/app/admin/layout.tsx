@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 /** Separate root layout for the dashboard (English UI, LTR). */
 export default function AdminRootLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <html lang="en" dir="ltr" className={cn("admin-root", redaction.variable, almarai.variable)}>
+    <html lang="en" dir="ltr" data-scroll-behavior="smooth" className={cn("admin-root", redaction.variable, almarai.variable)}>
       <body className="min-h-dvh antialiased">
         <TooltipProvider>{children}</TooltipProvider>
         <Toaster position="top-right" richColors closeButton />

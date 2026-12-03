@@ -85,7 +85,7 @@ export function NavBar() {
           </SheetContent>
         </Sheet>
         <Link href="/" aria-label="Brinji Holding" className="block">
-          <Img src="brand/brinji-logo" alt="Brinji Holding" className="h-9 w-auto" sizes="112px" />
+          <Img src="brand/brinji-logo" alt="Brinji Holding" className="h-9 w-auto" sizes="112px" loading="eager" />
         </Link>
       </div>
     </nav>

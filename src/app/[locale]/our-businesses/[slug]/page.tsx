@@ -55,7 +55,7 @@ export default async function CompanyPage({ params }: PageProps<"/[locale]/our-b
 
           <div className="mt-10 grid items-center gap-10 lg:grid-cols-[minmax(0,26rem)_1fr] lg:gap-20">
             <Reveal className="flex aspect-square items-center justify-center bg-white p-10 shadow-[0_3px_6px_rgb(0_0_0/0.16)]">
-              <Img src={company.logo} alt={company.name} priority sizes="(min-width: 1024px) 400px, 80vw" className="h-auto max-h-full w-full object-contain" />
+              <Img src={company.logo} alt={company.name} sizes="(min-width: 1024px) 400px, 80vw" className="h-auto max-h-full w-full object-contain" />
             </Reveal>
             <Reveal delay={0.1}>
               <p className="flex items-center gap-2 text-14 text-gray-text">
