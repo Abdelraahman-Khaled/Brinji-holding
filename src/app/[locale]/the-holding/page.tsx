@@ -50,7 +50,7 @@ export default async function HoldingPage() {
             src={images["holding.warehouseImage"]}
             alt=""
             sizes="100vw"
-            className="h-auto w-full lg:ms-[calc(var(--u)*-75)] lg:w-d-2070 lg:max-w-none"
+            className="block h-auto w-full lg:ms-[-3.90625vw] lg:w-[107.8125vw] lg:max-w-none"
           />
         </Reveal>
 
