@@ -6,6 +6,8 @@ import { ROUTES } from "@/lib/site";
 import type { SiteImage } from "@/content/types";
 import { Img } from "./img";
 import { Reveal } from "./reveal";
+import { BandSunrise } from "./band-sunrise";
+import { images } from "@/content/images.generated";
 
 /**
  * Short wordmarks used inside the index, exported from the XD as vectors. Sizes are XD px at the
@@ -70,13 +72,14 @@ export function BusinessesBand({
   // XD band 1128px (design px): the photo slice (1920×1129, already cropped to the band) fills it ·
   // title baseline 664 · text 775 wide, 50 below · index 1187 wide on 50px lines, 46 below
   return (
-    <section className="relative isolate overflow-hidden bg-black text-white lg:h-d-1128">
+    <section className="relative isolate overflow-hidden bg-black text-white lg:h-[58.75vw]">
       <div aria-hidden className="relative h-[clamp(16rem,33vw,40rem)] lg:absolute lg:inset-0 lg:-z-10 lg:h-auto">
-        <Img src={image} alt="" fill sizes="100vw" className="object-cover object-[50%_35%] lg:object-top" />
+        {/* night photo → sunrise as the band scrolls into view */}
+        <BandSunrise night={image} sunrise={images["sections/businesses-sunrise"]} className="absolute inset-0" />
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black to-transparent lg:hidden" />
       </div>
 
-      <div className="container-site relative -mt-10 pb-20 text-center lg:mt-0 lg:pt-d-596 lg:pb-0">
+      <div className="container-site relative -mt-10 pb-20 text-center lg:mt-0 lg:pt-[31.04vw] lg:pb-0">
         <Reveal>
           <h2 className="text-54 lg:pe-d-38 lg:text-85 lg:leading-d-85">{title}</h2>
           <p className="mx-auto mt-5 max-w-2xl text-14 leading-relaxed text-white md:text-18 lg:mt-d-50 lg:max-w-d-775 lg:text-20 lg:leading-d-24">{body}</p>

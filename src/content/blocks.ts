@@ -79,7 +79,7 @@ export const TEXT_BLOCKS: TextBlockDef[] = (() => {
 
 export const IMAGE_BLOCKS: ImageBlockDef[] = [
   { key: "home.heroImage", group: "home", label: "Hero background (cubes)", defaultImage: "hero/cubes" },
-  { key: "home.businessesImage", group: "home", label: "Our Businesses band image", defaultImage: "sections/businesses-corridor" },
+  { key: "home.businessesImage", group: "home", label: "Our Businesses band image (night, before the sunrise)", defaultImage: "sections/businesses-night" },
   { key: "holding.heroImage", group: "holding", label: "Hero background", defaultImage: "hero/holding" },
   { key: "holding.warehouseImage", group: "holding", label: "Wide warehouse image", defaultImage: "sections/holding-warehouse" },
   { key: "holding.gallery1", group: "holding", label: "Gallery image 1", defaultImage: "gallery/warehouse-interior" },

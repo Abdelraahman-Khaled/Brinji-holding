@@ -4,7 +4,7 @@ import type { ImageName } from "@/content/images.generated";
 import type { SiteImage } from "@/content/types";
 import type { TimelineItem } from "@/lib/data";
 import { cn } from "@/lib/utils";
-import { Img } from "./img";
+import { Img, resolveImage } from "./img";
 import { NavBar } from "./nav-bar";
 import { UtilityBar } from "./utility-bar";
 import { HeroTiles } from "./hero-tiles";
@@ -126,18 +126,43 @@ const shellClass = cn(
 );
 
 /**
+ * Opacity of the cube field over the #033934 base (0 → 1). The XD has it at 35%
+ * (BG1.png's alpha, 90/255); the image file itself is stored at full colour.
+ */
+const CUBES_OPACITY = 0.35;
+
+/**
  * Home & Our Businesses hero: teal cube field with the milestone tiles.
  */
 export async function CubesHero({ milestones, image = "hero/cubes" }: { milestones: TimelineItem[]; image?: ImageName | SiteImage }) {
+  // the default cube field (not an image uploaded from the admin in its place)
+  const isCubes = resolveImage(image).src === resolveImage("hero/cubes").src;
   return (
     <>
       <header className={shellClass}>
-        {/* XD: #033934 base · cube field (1920×1080 from the top, 35% opacity baked into the file) · left gradient */}
+        {/* XD: #033934 base · cube field (1920×1080 from the top, at CUBES_OPACITY) · left gradient */}
         <div aria-hidden className="absolute inset-0 -z-10 bg-teal-darker">
-          <div className="absolute inset-0 lg:bottom-auto lg:h-[115.26%]">
-            <Img src={image} alt="" fill loading="eager" sizes="100vw" className="object-cover lg:object-top rtl:-scale-x-100" />
+          <div className="absolute inset-0 lg:bottom-auto lg:h-[115.26%]" style={isCubes ? { opacity: CUBES_OPACITY } : undefined}>
+            {/* the default cube field is encoded lossless at full colour (scripts/optimize-images.ts):
+                served as-is, since next/image's lossy re-encode smears its soft gradients and cube edges */}
+            <Img
+              src={image}
+              alt=""
+              fill
+              loading="eager"
+              sizes="100vw"
+              unoptimized={isCubes}
+              className="object-cover lg:object-top rtl:-scale-x-100"
+            />
           </div>
           <HeroGradient kind="standard" />
+        </div>
+        {/* Desktop milestones on a stage that is exactly the rendered cover image (object-cover, object-top,
+            in the same 115.26% box), so each gold line starts on a cube corner at any hero size. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden h-[115.26%] [container-type:size] lg:block">
+          <div className="absolute top-0 left-1/2 h-[max(100cqh,calc(100cqw*1080/1920))] w-[max(100cqw,calc(100cqh*1920/1080))] -translate-x-1/2 [container-type:inline-size]">
+            <HeroTiles milestones={milestones} stage />
+          </div>
         </div>
         <UtilityBar />
         <HeroLogo />

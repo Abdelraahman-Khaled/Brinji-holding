@@ -5,7 +5,8 @@
  *
  * key    → output path under public/images (without extension)
  * source → file name inside /images
- * kind   → "photo" (lossy, resized to maxWidth) or "logo" (alpha kept, higher quality)
+ * kind   → "photo" (visually lossless WebP q92, alpha kept) or "logo" (lossless WebP)
+ * maxWidth → optional downscale; by default the source resolution is kept
  * crop   → optional region to extract first (used where a logo only exists inside a card slice)
  */
 export type ImageKind = "photo" | "logo";
@@ -19,6 +20,12 @@ export interface ImageSource {
   trim?: boolean;
   /** turn the white card background transparent so the logo works on dark sections */
   whiteToAlpha?: boolean;
+  /**
+   * Use the colour pixels at full opacity, dropping the file's alpha channel, encoded lossless (exact pixels).
+   * The cube field PNG holds its colours at a uniform 35% alpha; the hero sets the opacity in CSS instead
+   * (CUBES_OPACITY in src/components/site/hero.tsx), so it can be tuned without re-exporting.
+   */
+  opaque?: boolean;
 }
 
 export const imageMap = {
@@ -27,7 +34,8 @@ export const imageMap = {
   "brand/brinji-watermark": { source: "Group -5.png", kind: "logo", maxWidth: 1920 },
 
   // Hero backgrounds
-  "hero/cubes": { source: "BG1.png", kind: "logo", maxWidth: 1920 }, // translucent overlay, keeps alpha
+  // translucent overlay in the XD (35%): stored at full colour, the opacity is applied in the hero
+  "hero/cubes": { source: "BG1.png", kind: "logo", opaque: true },
   // Hero photos: the XD originals scaled to their artboard rectangle and cropped to the visible hero area
   // (placement + colour layers live in src/components/site/hero.tsx → HERO_ART)
   "hero/holding": { source: "hero-holding-xd.jpg", kind: "photo" },
@@ -38,7 +46,10 @@ export const imageMap = {
 
   // Section imagery
   "sections/businesses-corridor": { source: "Mask Group 1.png", kind: "photo" },
-  "sections/holding-warehouse": { source: "Mask Group 8.png", kind: "logo", maxWidth: 1920 }, // cut-out with alpha
+  // Our Businesses band: night photo, fading into the sunrise one as the band scrolls in
+  "sections/businesses-night": { source: "businesses-night.png", kind: "photo" },
+  "sections/businesses-sunrise": { source: "businesses-sunrise.png", kind: "photo" },
+  "sections/holding-warehouse": { source: "Mask Group 8.png", kind: "photo" }, // photo cut-out, alpha kept
   "gallery/warehouse-interior": { source: "_SSA0641.png", kind: "photo" },
   "gallery/warehouse-aerial": { source: "Mask Group 9.png", kind: "photo" },
   "gallery/warehouse-sunset": { source: "Mask Group 10.png", kind: "photo" },

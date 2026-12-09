@@ -45,8 +45,9 @@ export async function processAndStoreImage(input: Buffer): Promise<ProcessedImag
 
   const encoded =
     FORMAT === "avif"
-      ? pipeline.avif({ quality: 55, effort: 4 })
-      : pipeline.webp({ quality: 80, effort: 5, smartSubsample: true });
+      ? pipeline.avif({ quality: 80, chromaSubsampling: "4:4:4", effort: 4 })
+      : // visually lossless: the master copy keeps the original's detail; next/image does the size savings per screen
+        pipeline.webp({ quality: 92, alphaQuality: 100, effort: 5, smartSubsample: true });
 
   const { data, info } = await encoded.toBuffer({ resolveWithObject: true });
 

@@ -33,13 +33,18 @@ async function convert(key: string, def: ImageSource) {
     }
     pipeline = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
   }
-  const maxWidth = def.maxWidth ?? (def.kind === "photo" ? 1920 : 1200);
-  pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
+  // keep the XD export's full resolution (next/image serves smaller widths per screen)
+  if (def.maxWidth) pipeline = pipeline.resize({ width: def.maxWidth, withoutEnlargement: true });
 
-  pipeline =
-    def.kind === "photo"
-      ? pipeline.webp({ quality: 78, effort: 6 })
-      : pipeline.webp({ quality: 90, alphaQuality: 100, effort: 6 });
+  if (def.opaque) pipeline = sharp(await pipeline.removeAlpha().png().toBuffer());
+
+  // Masters are visually lossless, so they look as they do in the XD. The size saving comes from
+  // next/image resizing them per screen width (WebP q90), not from lowering the quality here.
+  pipeline = def.opaque
+    ? pipeline.webp({ lossless: true, effort: 6 })
+    : def.kind === "photo"
+      ? pipeline.webp({ quality: 92, alphaQuality: 100, smartSubsample: true, effort: 6 })
+      : pipeline.webp({ lossless: true, effort: 6 }); // logos and flat graphics: exact pixels, and smaller than lossy
 
   const outFile = path.join(OUT_DIR, `${key}.webp`);
   await fs.mkdir(path.dirname(outFile), { recursive: true });
@@ -74,7 +79,13 @@ async function generateOgImage() {
 }
 
 async function main() {
-  const entries = Object.entries(imageMap) as [string, ImageSource][];
+  // `npm run images -- hero/cubes` re-encodes only the listed keys and leaves the manifest alone
+  const only = process.argv.slice(2);
+  const entries = (Object.entries(imageMap) as [string, ImageSource][]).filter(([key]) => !only.length || only.includes(key));
+  if (only.length) {
+    for (const [key, def] of entries) await convert(key, def);
+    return;
+  }
   const results = [];
   for (const [key, def] of entries) results.push(await convert(key, def));
   results.push(await generateOgImage());
