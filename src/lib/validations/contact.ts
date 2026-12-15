@@ -19,7 +19,6 @@ export const contactSchema = z.object({
     .max(20, { error: "tooLong" })
     .refine((v) => v === "" || phoneRegex.test(v), { error: "phone" }),
   message: z.string().trim().min(10, { error: "tooShort" }).max(5000, { error: "tooLong" }),
-  /** honeypot: must stay empty */
   /**
    * Honeypot: hidden from people, filled in by spam bots. The server drops a message that has it; the
    * browser does not check it, so a value put there by autofill can never silently block a real person.
