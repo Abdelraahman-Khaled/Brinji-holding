@@ -82,6 +82,10 @@ html[lang="ar"] {
 }
 
 @theme {
+  /* Text editor (copied from the Dr-saigh dashboard) */
+  --color-brand-50: #ecf3ff;
+  --color-brand-500: #465fff;
+  --color-brand-600: #3641f5;
   /* Type scale from the design (desktop size, fluid down to mobile) */
   --text-14: 0.875rem; /* body */
   --text-14--line-height: 1.6;
@@ -270,6 +274,90 @@ html[lang="ar"] {
   & strong {
     color: var(--brand-teal-dark);
   }
+  & h4 {
+    font-size: var(--text-21);
+    font-weight: 700;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  & mark {
+    background-color: color-mix(in srgb, var(--brand-primary) 25%, transparent);
+    color: inherit;
+    padding-inline: 0.1em;
+  }
+  & code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.875em;
+    background-color: var(--brand-gray-light);
+    padding: 0.15em 0.4em;
+  }
+  & pre {
+    background-color: var(--brand-teal-dark);
+    color: #fff;
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    margin-bottom: 1.25rem;
+    direction: ltr;
+    & code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+  }
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: 1.5rem;
+    font-size: 0.9em;
+    display: block;
+    overflow-x: auto;
+  }
+  & th,
+  & td {
+    border: 1px solid color-mix(in srgb, var(--brand-teal-dark) 18%, transparent);
+    padding: 0.6rem 0.8rem;
+    vertical-align: top;
+    text-align: start;
+    & p {
+      margin-bottom: 0;
+    }
+  }
+  & th {
+    background-color: var(--brand-gray-light);
+    color: var(--brand-teal-dark);
+    font-weight: 700;
+  }
+  & ul[data-type="taskList"] {
+    list-style: none;
+    padding-inline-start: 0;
+    & li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+    & label {
+      flex: none;
+      margin-top: 0.3em;
+      user-select: none;
+    }
+    & input {
+      accent-color: var(--brand-primary);
+    }
+    & div {
+      flex: 1;
+    }
+    & div p {
+      margin-bottom: 0.25rem;
+    }
+  }
+  & iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    border: 0;
+    margin-block: 1.5rem;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -291,23 +379,6 @@ html[lang="ar"] {
 .admin-root h3 {
   @apply text-teal-dark;
 }
-/* Tiptap editor */
-.tiptap-content .ProseMirror {
-  min-height: 16rem;
-  outline: none;
-  padding: 1rem 1.25rem;
-}
-.tiptap-content .ProseMirror p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: inline-start;
-  height: 0;
-  pointer-events: none;
-  color: color-mix(in srgb, var(--brand-gray-text) 60%, transparent);
-}
-.tiptap-content .ProseMirror img.ProseMirror-selectednode {
-  outline: 3px solid var(--brand-primary);
-}
-
 /* ------------------------------------------------------------------ */
 /* Design pixels: 1 = 1px of the 1920px XD artboard, scaled down on    */
 /* narrower screens (exact at 1920). Used with lg: only, e.g. lg:pt-d-180 */

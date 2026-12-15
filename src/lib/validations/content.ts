@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CAROUSEL_MAX_SECONDS, CAROUSEL_MIN_SECONDS } from "@/content/carousel";
 import {
   asciiSlugSchema,
   countrySchema,
@@ -11,6 +12,8 @@ import {
   slugSchema,
   COUNTRIES,
 } from "./common";
+import { META_FIELDS, type MetaKey } from "@/lib/site-meta";
+import { SEO_PAGE_IDS } from "@/content/page-seo";
 
 /* ----------------------------------------------------------------------------
  * Blog posts
@@ -120,6 +123,13 @@ export const contentGroupSchema = z.object({
   group: z.string().max(40),
   texts: z.record(z.string().max(80), localized(z.string().max(50_000))),
   images: z.record(z.string().max(80), localized(mediaIdSchema)),
+  /** Home page only: the Companies carousel */
+  carousel: z
+    .object({
+      items: z.array(z.object({ id: z.string().min(1).max(40), show: z.boolean() })).max(200),
+      seconds: z.number({ error: "Enter a number of seconds" }).min(CAROUSEL_MIN_SECONDS, { error: `At least ${CAROUSEL_MIN_SECONDS} seconds` }).max(CAROUSEL_MAX_SECONDS, { error: `At most ${CAROUSEL_MAX_SECONDS} seconds` }),
+    })
+    .optional(),
 });
 export type ContentGroupInput = z.input<typeof contentGroupSchema>;
 
@@ -136,11 +146,41 @@ export const settingsSchema = z.object({
     x: optionalUrl,
     youtube: optionalUrl,
   }),
-  seoTitle: localized(requiredText(70, "Default title")),
-  seoDescription: localized(requiredText(170, "Default description")),
-  ogImageId: mediaIdSchema,
 });
 export type SettingsInput = z.input<typeof settingsSchema>;
+
+/* ----------------------------------------------------------------------------
+ * SEO & Tracking (one key per save)
+ * ------------------------------------------------------------------------- */
+const metaKeys = META_FIELDS.map((f) => f.key) as [MetaKey, ...MetaKey[]];
+
+export const siteMetaEntrySchema = z
+  .object({
+    key: z.enum(metaKeys),
+    all: z.string().trim().max(20_000, { error: "Too long" }),
+    en: z.string().trim().max(20_000, { error: "Too long" }),
+    ar: z.string().trim().max(20_000, { error: "Too long" }),
+  })
+  .superRefine((v, ctx) => {
+    const field = META_FIELDS.find((f) => f.key === v.key)!;
+    for (const slot of ["all", "en", "ar"] as const) {
+      const value = v[slot];
+      if (!value) continue;
+      if ("max" in field && value.length > field.max) {
+        ctx.addIssue({ code: "custom", path: [slot], message: `At most ${field.max} characters` });
+      }
+      if (field.kind === "url" && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(value)) {
+        ctx.addIssue({ code: "custom", path: [slot], message: "Enter a full address, e.g. https://brinji.com" });
+      }
+      if (field.kind === "image" && !/^(\/|https:\/\/)\S+$/.test(value)) {
+        ctx.addIssue({ code: "custom", path: [slot], message: "Choose an image or enter /uploads/… or https://…" });
+      }
+    }
+    if (["mainPageTitle", "defaultDescription"].includes(v.key) && !v.all && !(v.en && v.ar)) {
+      ctx.addIssue({ code: "custom", path: ["all"], message: "Required: fill “All languages”, or both English and Arabic" });
+    }
+  });
+export type SiteMetaEntryInput = z.input<typeof siteMetaEntrySchema>;
 
 /* ----------------------------------------------------------------------------
  * Media
@@ -153,3 +193,20 @@ export type MediaAltInput = z.input<typeof mediaAltSchema>;
 
 export const UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
 export const UPLOAD_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/tiff";
+
+/* ----------------------------------------------------------------------------
+ * Per-page SEO (Site content → SEO)
+ * ------------------------------------------------------------------------- */
+const seoText = (max: number) => z.string().trim().max(max, { error: `At most ${max} characters` });
+const seoLocalized = (max: number) => z.object({ en: seoText(max), ar: seoText(max) });
+
+export const pageSeoSchema = z.object({
+  page: z.enum(SEO_PAGE_IDS),
+  title: seoLocalized(120),
+  description: seoLocalized(320),
+  keywords: seoLocalized(500),
+  headerTag: z.string().max(20_000, { error: "Too long" }),
+  bodyTag: z.string().max(20_000, { error: "Too long" }),
+  ogImageId: mediaIdSchema,
+});
+export type PageSeoInput = z.input<typeof pageSeoSchema>;

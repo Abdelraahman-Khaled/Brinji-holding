@@ -18,6 +18,7 @@
     "search": "Search"
   },
   "common": {
+    "timeline": "Our journey",
     "readMore": "Read More",
     "backToTop": "Back to top",
     "knowMore": "Know more",
@@ -30,6 +31,7 @@
     "filter": "Filter",
     "all": "All",
     "noResults": "Nothing matches these filters yet.",
+    "noNews": "No news yet. Check back soon for the latest from the Group.",
     "published": "Published",
     "relatedNews": "Related news",
     "share": "Share",
@@ -62,6 +64,7 @@
     "company": "Company",
     "postedOn": "Posted on",
     "noJobs": "No open positions match your search right now.",
+    "noOpenJobs": "There are no open positions right now. Check back soon for new opportunities.",
     "apply": {
       "title": "Apply for this position",
       "intro": "Send us your details and CV. Our HR team reviews every application.",

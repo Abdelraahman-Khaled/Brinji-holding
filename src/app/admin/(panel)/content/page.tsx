@@ -1,19 +1,85 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { FileText, SearchCode } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
+import { getSiteUrl, loadCarousel, loadPageSeo, loadSiteMeta } from "@/lib/data";
+import { arrangeCarousel, CAROUSEL_DEFAULT_SECONDS } from "@/content/carousel";
+import { metaFor } from "@/lib/site-meta";
+import { OG } from "@/content/og";
+import { cn } from "@/lib/utils";
 import { BLOCK_GROUPS, IMAGE_BLOCKS, TEXT_BLOCKS } from "@/content/blocks";
+import { SEO_PAGES } from "@/content/page-seo";
 import { images } from "@/content/images.generated";
 import { toMediaItem } from "@/server/admin-data";
-import { ContentEditor, type GroupView } from "./content-editor";
+import { ContentEditor, type CarouselView, type GroupView } from "./content-editor";
+import { SeoEditor, type SeoPageView } from "./seo-editor";
 
 export const metadata: Metadata = { title: "Site content" };
 
-export default async function ContentPage() {
+const TABS = [
+  { id: "content", label: "Page content", icon: FileText, description: "The words and pictures on each page." },
+  { id: "seo", label: "SEO", icon: SearchCode, description: "Each page's title, description and keywords for Google, plus custom tags." },
+] as const;
+
+export default async function ContentPage({ searchParams }: PageProps<"/admin/content">) {
   await requireAdmin();
-  const rows = await prisma.contentBlock.findMany({
-    include: { media: { select: { id: true, path: true, width: true, height: true, altEn: true, altAr: true } } },
-  });
+  const { page, tab: tabParam } = await searchParams;
+  const tab = tabParam === "seo" ? "seo" : "content";
+  const initialPage = typeof page === "string" ? page : undefined;
+
+  return (
+    <>
+      <PageHeader
+        title="Site content"
+        description="Pick a page on the left, edit the English and Arabic side by side, then press Save: the website updates straight away."
+      />
+      <nav aria-label="Site content sections" className="mb-6 flex flex-wrap gap-2 border-b border-black/10">
+        {TABS.map((t) => {
+          const active = t.id === tab;
+          return (
+            <Link
+              key={t.id}
+              href={`/admin/content?tab=${t.id}`}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "-mb-px inline-flex items-center gap-2 border-b-[3px] border-transparent px-4 py-2.5 text-[0.9375rem] text-gray-text transition-colors hover:text-teal-dark",
+                active && "border-primary font-bold text-teal-dark",
+              )}
+              title={t.description}
+            >
+              <t.icon className="size-4" aria-hidden /> {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+      {tab === "seo" ? <SeoTab initialPage={initialPage} /> : <ContentTab initialPage={initialPage} />}
+    </>
+  );
+}
+
+async function ContentTab({ initialPage }: { initialPage?: string }) {
+  const [rows, companies, carousel] = await Promise.all([
+    prisma.contentBlock.findMany({
+      include: { media: { select: { id: true, path: true, width: true, height: true, altEn: true, altAr: true } } },
+    }),
+    prisma.company.findMany({
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, logo: { select: { path: true } }, translations: { where: { locale: "en" }, select: { activity: true } } },
+    }),
+    loadCarousel(),
+  ]);
+  const carouselView: CarouselView = {
+    companies: arrangeCarousel(companies, carousel).map((c) => ({
+      id: c.id,
+      name: c.name,
+      logo: c.logo?.path ?? null,
+      activity: c.translations[0]?.activity ?? "",
+      show: c.show,
+    })),
+    seconds: carousel?.seconds ?? CAROUSEL_DEFAULT_SECONDS,
+  };
   const find = (key: string, locale: "en" | "ar") => rows.find((r) => r.key === key && r.locale === locale);
 
   const groups: GroupView[] = BLOCK_GROUPS.map((g) => ({
@@ -33,15 +99,36 @@ export default async function ContentPage() {
       values: { en: find(b.key, "en")?.mediaId ?? "", ar: find(b.key, "ar")?.mediaId ?? "" },
       media: { en: toMediaItem(find(b.key, "en")?.media), ar: toMediaItem(find(b.key, "ar")?.media) },
     })),
+    ...(g.id === "home" ? { carousel: carouselView } : {}),
   })).filter((g) => g.texts.length || g.images.length);
 
-  return (
-    <>
-      <PageHeader
-        title="Site content"
-        description="Every heading, paragraph and page image on the website, in English and Arabic. Changes go live as soon as you save."
-      />
-      <ContentEditor groups={groups} />
-    </>
-  );
+  return <ContentEditor groups={groups} initialPage={initialPage} />;
+}
+
+async function SeoTab({ initialPage }: { initialPage?: string }) {
+  const [saved, siteUrl, meta] = await Promise.all([loadPageSeo(), getSiteUrl(), loadSiteMeta()]);
+  const ogIds = Object.values(saved).map((v) => v.ogImageId).filter(Boolean);
+  const ogMedia = ogIds.length ? await prisma.media.findMany({ where: { id: { in: ogIds } } }) : [];
+  // Pages without their own share image use the one from SEO & Tracking (Default OG Image)
+  const siteDefaultOg = metaFor(meta.defaultOgImage, "en") || OG.default.src;
+  const pages: SeoPageView[] = SEO_PAGES.map((def) => {
+    const v = saved[def.id];
+    const own: { src: string } | undefined = "ogImage" in def ? def.ogImage : undefined;
+    const or = (value: { en: string; ar: string }, d: { en: string; ar: string }) => ({ en: value.en || d.en, ar: value.ar || d.ar });
+    return {
+      def,
+      values: {
+        page: def.id,
+        title: or(v.title, def.defaults.title),
+        description: or(v.description, def.defaults.description),
+        keywords: v.keywords,
+        headerTag: v.headerTag,
+        bodyTag: v.bodyTag,
+        ogImageId: v.ogImageId,
+      },
+      ogImage: toMediaItem(ogMedia.find((m) => m.id === v.ogImageId) ?? null),
+      defaultOg: own ? { src: own.src, from: "page" } : { src: siteDefaultOg, from: "site" },
+    };
+  });
+  return <SeoEditor pages={pages} siteUrl={siteUrl} initialPage={initialPage} />;
 }

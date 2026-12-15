@@ -4,10 +4,9 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
-import { MoveButtons } from "@/components/admin/controls";
+import { SortableTable } from "@/components/admin/sortable-table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata: Metadata = { title: "Timeline" };
 
@@ -33,35 +32,28 @@ export default async function TimelinePage() {
       {rows.length === 0 ? (
         <EmptyState title="No milestones yet" />
       ) : (
-        <div className="overflow-x-auto border border-black/5 bg-white">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-24">Order</TableHead>
-                <TableHead className="w-20">Year</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Hero</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((e, i) => (
-                <TableRow key={e.id}>
-                  <TableCell>
-                    <MoveButtons model="timelineEvent" id={e.id} isFirst={i === 0} isLast={i === rows.length - 1} />
-                  </TableCell>
-                  <TableCell className="font-bold text-primary">{e.year}</TableCell>
-                  <TableCell>
-                    <Link href={`/admin/timeline/${e.id}`} className="font-semibold text-teal-dark hover:text-primary">
-                      {e.translations.find((t) => t.locale === "en")?.title ?? "-"}
-                    </Link>
-                    <span dir="rtl" className="block text-[0.8125rem] text-gray-text">{e.translations.find((t) => t.locale === "ar")?.title ?? ""}</span>
-                  </TableCell>
-                  <TableCell>{e.inHero ? <Badge>Hero tile</Badge> : null}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <SortableTable
+          key={rows.map((e) => `${e.id}:${e.order}`).join()}
+          model="timelineEvent"
+          headers={[{ label: "Year", className: "w-20" }, { label: "Title" }, { label: "Hero" }]}
+          rows={rows.map((e) => {
+            const en = e.translations.find((t) => t.locale === "en")?.title ?? "-";
+            return {
+              id: e.id,
+              label: `${e.year} ${en}`,
+              cells: [
+                <span key="y" className="font-bold text-primary">{e.year}</span>,
+                <div key="t">
+                  <Link href={`/admin/timeline/${e.id}`} className="font-semibold text-teal-dark hover:text-primary">
+                    {en}
+                  </Link>
+                  <span dir="rtl" className="block text-[0.8125rem] text-gray-text">{e.translations.find((t) => t.locale === "ar")?.title ?? ""}</span>
+                </div>,
+                e.inHero ? <Badge key="h">Hero tile</Badge> : null,
+              ],
+            };
+          })}
+        />
       )}
     </>
   );

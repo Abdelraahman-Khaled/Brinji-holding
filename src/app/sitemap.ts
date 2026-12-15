@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { locales, routing, type Locale } from "@/i18n/routing";
 import { legalPages } from "@/content/pages";
-import { getSitemapEntries } from "@/lib/data";
+import { getSiteUrl, getSitemapEntries } from "@/lib/data";
 import { languageAlternates, localeUrl } from "@/lib/seo";
 import { ROUTES } from "@/lib/site";
 import type { Localized } from "@/content/types";
@@ -9,9 +9,11 @@ import type { Localized } from "@/content/types";
 type Entry = MetadataRoute.Sitemap[number];
 
 /** One <url> per locale, each listing every language version (hreflang). */
-function entries(paths: Localized, opts: Omit<Entry, "url" | "alternates"> = {}): Entry[] {
-  const { languages } = languageAlternates(paths);
-  return locales.map((locale) => ({ url: localeUrl(locale, paths[locale]), alternates: { languages }, ...opts }));
+function makeEntries(base: string) {
+  return (paths: Localized, opts: Omit<Entry, "url" | "alternates"> = {}): Entry[] => {
+    const { languages } = languageAlternates(paths, base);
+    return locales.map((locale) => ({ url: localeUrl(locale, paths[locale], base), alternates: { languages }, ...opts }));
+  };
 }
 
 const same = (path: string): Localized => ({ en: path, ar: path });
@@ -24,7 +26,8 @@ function complete(slugs: Partial<Localized>): Localized | null {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { posts, jobs, companies } = await getSitemapEntries(); // request-time (reads the database)
+  const [{ posts, jobs }, base] = await Promise.all([getSitemapEntries(), getSiteUrl()]); // request-time (reads the database)
+  const entries = makeEntries(base);
 
   const staticPages: Entry[] = [
     ...entries(same(ROUTES.home), { changeFrequency: "weekly", priority: 1 }),
@@ -38,10 +41,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       entries(same(`/legal/${p}`), { changeFrequency: "yearly", priority: 0.2 }),
     ),
   ];
-
-  const companyPages = companies.flatMap((c) =>
-    entries(same(`${ROUTES.businesses}/${c.slug}`), { lastModified: c.updatedAt, changeFrequency: "monthly", priority: 0.6 }),
-  );
 
   const postPages = posts.flatMap((p) => {
     const slugs = complete(p.slugs);
@@ -57,5 +56,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return entries(paths, { lastModified: j.updatedAt, changeFrequency: "weekly", priority: 0.7 });
   });
 
-  return [...staticPages, ...companyPages, ...postPages, ...jobPages];
+  return [...staticPages, ...postPages, ...jobPages];
 }

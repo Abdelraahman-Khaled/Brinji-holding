@@ -28,7 +28,6 @@ export interface ImageBlockDef {
 
 /** Admin tabs, in display order */
 export const BLOCK_GROUPS: { id: string; label: string }[] = [
-  { id: "shared", label: "Shared sections" },
   { id: "home", label: "Home" },
   { id: "holding", label: "The Holding" },
   { id: "businesses", label: "Our Businesses" },
@@ -42,7 +41,7 @@ export const BLOCK_GROUPS: { id: string; label: string }[] = [
 ];
 
 const RICH_KEYS = /(\.body|\.structure)$/;
-const TEXTAREA_KEYS = /(seoDescription|heroBody|intro|businessesBody|businessesIndex|missionBody|visionBody)$/;
+const TEXTAREA_KEYS = /(heroBody|\.intro|businessesBody|businessesIndex|missionBody|visionBody)$/;
 
 function humanize(path: string) {
   const last = path.split(".").slice(1).join(" › ");
@@ -80,6 +79,7 @@ export const TEXT_BLOCKS: TextBlockDef[] = (() => {
 export const IMAGE_BLOCKS: ImageBlockDef[] = [
   { key: "home.heroImage", group: "home", label: "Hero background (cubes)", defaultImage: "hero/cubes" },
   { key: "home.businessesImage", group: "home", label: "Our Businesses band image (night, before the sunrise)", defaultImage: "sections/businesses-night" },
+  { key: "home.businessesSunriseImage", group: "home", label: "Our Businesses band image (sunrise, after scrolling)", defaultImage: "sections/businesses-sunrise" },
   { key: "holding.heroImage", group: "holding", label: "Hero background", defaultImage: "hero/holding" },
   { key: "holding.warehouseImage", group: "holding", label: "Wide warehouse image", defaultImage: "sections/holding-warehouse" },
   { key: "holding.gallery1", group: "holding", label: "Gallery image 1", defaultImage: "gallery/warehouse-interior" },
@@ -90,7 +90,10 @@ export const IMAGE_BLOCKS: ImageBlockDef[] = [
   { key: "news.heroImage", group: "news", label: "Hero background", defaultImage: "hero/news" },
   { key: "careers.heroImage", group: "careers", label: "Hero background", defaultImage: "hero/careers" },
   { key: "contact.heroImage", group: "contact", label: "Hero background", defaultImage: "hero/contact" },
-  { key: "legal.heroImage", group: "legal", label: "Hero background", defaultImage: "hero/holding" },
+  { key: "search.heroImage", group: "search", label: "Hero background", defaultImage: "hero/news" },
+  { key: "legal.privacy.heroImage", group: "legal", label: "Privacy Policy hero background", defaultImage: "hero/holding" },
+  { key: "legal.terms.heroImage", group: "legal", label: "Terms of Service hero background", defaultImage: "hero/holding" },
+  { key: "legal.cookies.heroImage", group: "legal", label: "Cookie notice hero background", defaultImage: "hero/holding" },
 ];
 
 export type ImageBlockKey = (typeof IMAGE_BLOCKS)[number]["key"];

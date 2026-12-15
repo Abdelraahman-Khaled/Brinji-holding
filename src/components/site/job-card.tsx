@@ -29,7 +29,14 @@ export async function JobCard({ job, locale }: { job: JobSummary; locale: Locale
       </div>
       <div className="mt-2 flex items-center gap-3 lg:mt-0 lg:block">
         <span aria-hidden className="h-px flex-1 bg-primary transition-colors group-hover:bg-teal-dark lg:absolute lg:start-d-35 lg:top-d-128 lg:h-d-2 lg:w-d-746" />
-        <span className="text-14 font-bold text-primary lg:absolute lg:end-d-34 lg:top-d-119 lg:text-19 lg:leading-d-19">{t("apply")}</span>
+        {/* Its own link, above the card's full-size link: opens the job straight at the application form */}
+        <Link
+          href={`${ROUTES.careers}/${job.slug}#apply`}
+          aria-label={`${t("apply")}: ${job.title}`}
+          className="relative z-10 text-14 font-bold text-primary underline-offset-4 hover:text-teal-dark hover:underline lg:absolute lg:end-d-34 lg:top-d-119 lg:text-19 lg:leading-d-19"
+        >
+          {t("apply")}
+        </Link>
       </div>
     </article>
   );

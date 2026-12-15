@@ -1,8 +1,7 @@
 import { getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
 import type { Company } from "@/lib/data";
-import { ROUTES } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { CompanyLink } from "./company-link";
 import { Img, resolveImage } from "./img";
 
 /** Logo box inside each XD card (design px from the card corner): exact size and position per company. */
@@ -46,14 +45,16 @@ export async function BusinessCard({ company }: { company: Company }) {
         />
       </div>
       <h2 className="mt-8 text-18 font-bold text-gray-text lg:mt-d-8 lg:leading-d-24">
-        <Link href={`${ROUTES.businesses}/${company.slug}`} className="after:absolute after:inset-0">
+        <CompanyLink website={company.website} className="after:absolute after:inset-0">
           {company.headline}
-        </Link>
+        </CompanyLink>
       </h2>
       <p className="mt-3 text-14 leading-relaxed lg:mt-d-6 lg:line-clamp-4 lg:leading-d-21">{company.description}</p>
-      <span className="mt-auto block border-b border-primary pt-6 pb-1 text-end text-21 italic text-primary lg:pt-0 lg:pb-d-3 lg:leading-d-21">
-        {t("knowMore")}
-      </span>
+      {company.website ? (
+        <span className="mt-auto block border-b border-primary pt-6 pb-1 text-end text-21 italic text-primary lg:pt-0 lg:pb-d-3 lg:leading-d-21">
+          {t("visitWebsite")}
+        </span>
+      ) : null}
     </article>
   );
 }

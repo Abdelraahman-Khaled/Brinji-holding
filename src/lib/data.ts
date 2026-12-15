@@ -18,6 +18,10 @@ import { pageCopy, legalPages, type LegalPageKey } from "@/content/pages";
 import { images } from "@/content/images.generated";
 import type { CountryKey, Localized, SiteImage } from "@/content/types";
 import type { Country, Locale as DbLocale } from "@/generated/prisma/enums";
+import { metaFor, normalizeSiteMeta, SITE_META_KEY, type MetaKey, type SiteMeta } from "@/lib/site-meta";
+import { SITE_URL } from "@/lib/site";
+import { arrangeCarousel, CAROUSEL_DEFAULT_SECONDS, CAROUSEL_KEY, normalizeCarousel, type CarouselValue } from "@/content/carousel";
+import { normalizePageSeo, PAGE_SEO_KEY, SEO_PAGES, type PageSeoValue, type SeoPageDef, type SeoPageId } from "@/content/page-seo";
 
 export const COUNTRY_KEYS: CountryKey[] = ["syria", "turkiye", "uae"];
 
@@ -126,7 +130,12 @@ export interface SiteSettings {
   socials: { facebook?: string; instagram?: string; linkedin?: string; x?: string; youtube?: string };
   seoTitle: Localized;
   seoDescription: Localized;
-  ogImage: SiteImage | null;
+  ogImage: Record<Locale, SiteImage | null>;
+  /** Public address without a trailing slash: SEO & Tracking → SiteUrl, else the SITE_URL env */
+  siteUrl: string;
+  /** Raw HTML from SEO & Tracking, injected into <head> / the start of <body> */
+  headerTags: Localized;
+  bodyTags: Localized;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -173,26 +182,113 @@ const SETTINGS_DEFAULTS = {
 export type SettingsRecord = typeof SETTINGS_DEFAULTS;
 export const SETTINGS_KEY = "site";
 
+/**
+ * SEO & Tracking values. Title, description and share image used to live on the Settings
+ * page: when their key was never saved here, the old values (or the defaults) fill it in.
+ */
+export async function loadSiteMeta(): Promise<SiteMeta> {
+  const [siteRow, metaRow] = await Promise.all([
+    prisma.siteSetting.findUnique({ where: { key: SETTINGS_KEY } }),
+    prisma.siteSetting.findUnique({ where: { key: SITE_META_KEY } }),
+  ]);
+  const legacy = { ...SETTINGS_DEFAULTS, ...((siteRow?.value as Partial<SettingsRecord> | null) ?? {}) };
+  const meta = normalizeSiteMeta(metaRow?.value);
+  const stored = (metaRow?.value ?? {}) as Record<string, unknown>;
+  if (!("mainPageTitle" in stored)) meta.mainPageTitle = { all: "", en: legacy.seoTitle.en, ar: legacy.seoTitle.ar };
+  if (!("defaultDescription" in stored)) meta.defaultDescription = { all: "", en: legacy.seoDescription.en, ar: legacy.seoDescription.ar };
+  if (!("defaultOgImage" in stored) && legacy.ogImageId) {
+    const og = await prisma.media.findUnique({ where: { id: legacy.ogImageId }, select: { path: true } });
+    if (og) meta.defaultOgImage = { all: og.path, en: "", ar: "" };
+  }
+  return meta;
+}
+
+async function imageFromPath(path: string, locale: Locale): Promise<SiteImage | null> {
+  if (!path) return null;
+  const media = await prisma.media.findFirst({ where: { path }, ...MEDIA_SELECT });
+  return media ? mediaToImage(media, locale) : { src: path, width: 1200, height: 630 };
+}
+
 async function cachedSettings(): Promise<SiteSettings> {
   "use cache";
   cacheTag(TAGS.settings, TAGS.media);
   cacheLife("max");
-  const row = await prisma.siteSetting.findUnique({ where: { key: SETTINGS_KEY } });
+  const [row, meta] = await Promise.all([prisma.siteSetting.findUnique({ where: { key: SETTINGS_KEY } }), loadSiteMeta()]);
   const value = { ...SETTINGS_DEFAULTS, ...((row?.value as Partial<SettingsRecord> | null) ?? {}) };
-  const og = value.ogImageId ? await prisma.media.findUnique({ where: { id: value.ogImageId }, ...MEDIA_SELECT }) : null;
+  const byLocale = (key: MetaKey, fallback?: Localized): Localized => ({
+    en: metaFor(meta[key], "en") || fallback?.en || "",
+    ar: metaFor(meta[key], "ar") || fallback?.ar || "",
+  });
+  const [ogEn, ogAr] = await Promise.all([
+    imageFromPath(metaFor(meta.defaultOgImage, "en"), "en"),
+    imageFromPath(metaFor(meta.defaultOgImage, "ar"), "ar"),
+  ]);
   return {
     phone: value.phone,
     email: value.email,
     socials: value.socials,
-    seoTitle: value.seoTitle,
-    seoDescription: value.seoDescription,
-    ogImage: og ? mediaToImage(og, "en") : null,
+    seoTitle: byLocale("mainPageTitle", SETTINGS_DEFAULTS.seoTitle),
+    seoDescription: byLocale("defaultDescription", SETTINGS_DEFAULTS.seoDescription),
+    ogImage: { en: ogEn, ar: ogAr },
+    siteUrl: (meta.siteUrl.all.trim() || SITE_URL).replace(/\/+$/, ""),
+    headerTags: byLocale("headerMetaTag"),
+    bodyTags: byLocale("bodyMetaTag"),
   };
 }
 
 export async function getSettings(): Promise<SiteSettings> {
   await connection();
   return cachedSettings();
+}
+
+/** Public site address (no trailing slash) */
+export async function getSiteUrl(): Promise<string> {
+  return (await getSettings()).siteUrl;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Per-page SEO (Site content → SEO)                                            */
+/* -------------------------------------------------------------------------- */
+/** Saved values for every page (empty fields = use the defaults in page-seo.ts) */
+export async function loadPageSeo(): Promise<Record<SeoPageId, PageSeoValue>> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: PAGE_SEO_KEY } });
+  return normalizePageSeo(row?.value);
+}
+
+async function cachedPageSeo() {
+  "use cache";
+  cacheTag(TAGS.settings, TAGS.media);
+  cacheLife("max");
+  const pages = await loadPageSeo();
+  const ids = [...new Set(Object.values(pages).map((p) => p.ogImageId).filter(Boolean))];
+  const rows = ids.length ? await prisma.media.findMany({ where: { id: { in: ids } }, select: { id: true, ...MEDIA_SELECT.select } }) : [];
+  return { pages, media: Object.fromEntries(rows.map((r) => [r.id, r])) };
+}
+
+export interface PageSeo {
+  title: string;
+  description: string;
+  keywords: string[];
+  headerTag: string;
+  bodyTag: string;
+  /** Share image chosen in the dashboard, else the page's branded one; null = the site-wide default */
+  image: SiteImage | null;
+}
+
+export async function getPageSeo(locale: Locale, id: SeoPageId): Promise<PageSeo> {
+  await connection();
+  const { pages, media } = await cachedPageSeo();
+  const saved = pages[id];
+  const def: SeoPageDef = SEO_PAGES.find((p) => p.id === id)!;
+  const custom = media[saved.ogImageId];
+  return {
+    title: saved.title[locale].trim() || def.defaults.title[locale],
+    description: saved.description[locale].trim() || def.defaults.description[locale],
+    keywords: saved.keywords[locale].split(/[,،]/).map((k) => k.trim()).filter(Boolean),
+    headerTag: saved.headerTag,
+    bodyTag: saved.bodyTag,
+    image: custom ? mediaToImage(custom, locale) : (def.ogImage ?? null),
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -289,6 +385,30 @@ async function cachedCompanies(locale: Locale): Promise<Company[]> {
 export async function getCompanies(locale: Locale): Promise<Company[]> {
   await connection();
   return cachedCompanies(locale);
+}
+
+/** Saved carousel settings (null = never saved: design default) */
+export async function loadCarousel(): Promise<CarouselValue | null> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: CAROUSEL_KEY } });
+  return normalizeCarousel(row?.value);
+}
+
+async function cachedCarousel() {
+  "use cache";
+  cacheTag(TAGS.settings);
+  cacheLife("max");
+  return loadCarousel();
+}
+
+/** Home "Companies carousel": the companies it shows, in order, and the time each stays in the middle */
+export async function getCompaniesCarousel(locale: Locale): Promise<{ companies: Company[]; intervalMs: number }> {
+  const [companies, saved] = await Promise.all([getCompanies(locale), cachedCarousel()]);
+  return {
+    companies: arrangeCarousel(companies, saved)
+      .filter((c) => c.show)
+      .map((c) => companies.find((x) => x.id === c.id)!),
+    intervalMs: Math.round((saved?.seconds ?? CAROUSEL_DEFAULT_SECONDS) * 1000),
+  };
 }
 
 export async function getCompany(locale: Locale, slug: string): Promise<Company | null> {

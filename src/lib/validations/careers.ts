@@ -56,8 +56,12 @@ export const applicationSchema = z.object({
   phone: z.string().trim().regex(phoneRegex, { error: "phone" }),
   message: z.string().trim().max(3000, { error: "tooLong" }),
   consent: z.literal(true, { error: "consent" }),
-  /** honeypot */
-  website: z.string().max(0).optional(),
+  /**
+   * Honeypot: hidden from people, filled in by spam bots. The server drops a message that has it; the
+   * browser does not check it, so a value put there by autofill can never silently block a real person.
+   * The name is meaningless on purpose: browsers autofill fields named like "website" or "url".
+   */
+  hpField: z.string().max(500).optional(),
 });
 export type ApplicationInput = z.input<typeof applicationSchema>;
 

@@ -1,13 +1,11 @@
 import Image from "next/image";
 import { Fragment } from "react";
-import { Link } from "@/i18n/navigation";
+import { CompanyLink } from "./company-link";
 import type { Company } from "@/lib/data";
-import { ROUTES } from "@/lib/site";
 import type { SiteImage } from "@/content/types";
 import { Img } from "./img";
 import { Reveal } from "./reveal";
 import { BandSunrise } from "./band-sunrise";
-import { images } from "@/content/images.generated";
 
 /**
  * Short wordmarks used inside the index, exported from the XD as vectors. Sizes are XD px at the
@@ -37,7 +35,7 @@ function BusinessesIndex({ text, companies }: { text: string; companies: Company
       ? { width: em(mark.w), height: em(mark.h), verticalAlign: em(-mark.drop) }
       : { height: em(30), width: "auto", verticalAlign: em(-1) };
     return (
-      <Link key={i} href={`${ROUTES.businesses}/${company.slug}`} aria-label={company.name} className="group ms-[0.15em] me-[0.2em] inline-block align-baseline">
+      <CompanyLink key={i} website={company.website} aria-label={company.name} className="group ms-[0.15em] me-[0.2em] inline-block align-baseline">
         {mark ? (
           <Image
             src={`/images/companies/marks/${mark.file}.svg`}
@@ -50,7 +48,7 @@ function BusinessesIndex({ text, companies }: { text: string; companies: Company
         ) : (
           <Img src={company.logo} alt={company.name} sizes="120px" style={style} className="inline-block" />
         )}
-      </Link>
+      </CompanyLink>
     );
   });
 }
@@ -62,12 +60,14 @@ export function BusinessesBand({
   index,
   companies,
   image,
+  sunrise,
 }: {
   title: string;
   body: string;
   index: string;
   companies: Company[];
   image: SiteImage;
+  sunrise: SiteImage;
 }) {
   // XD band 1128px (design px): the photo slice (1920×1129, already cropped to the band) fills it ·
   // title baseline 664 · text 775 wide, 50 below · index 1187 wide on 50px lines, 46 below
@@ -75,7 +75,7 @@ export function BusinessesBand({
     <section className="relative isolate overflow-hidden bg-black text-white lg:h-[58.75vw]">
       <div aria-hidden className="relative h-[clamp(16rem,33vw,40rem)] lg:absolute lg:inset-0 lg:-z-10 lg:h-auto">
         {/* night photo → sunrise as the band scrolls into view */}
-        <BandSunrise night={image} sunrise={images["sections/businesses-sunrise"]} className="absolute inset-0" />
+        <BandSunrise night={image} sunrise={sunrise} className="absolute inset-0" />
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black to-transparent lg:hidden" />
       </div>
 

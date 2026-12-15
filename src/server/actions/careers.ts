@@ -1,13 +1,17 @@
 "use server";
 
+import fs from "node:fs/promises";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
 import { sanitizePlain, sanitizeRichText } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { CvError, deleteCv, storeCv } from "@/lib/cv-storage";
+import { CvError, deleteCv, resolveCvPath, storeCv } from "@/lib/cv-storage";
+import { CAREERS_EMAIL, logoAttachment, sendMail } from "@/lib/mailer";
+import { applicationEmail } from "@/lib/emails/application-email";
 import { applicationSchema, jobSchema, type JobInput } from "@/lib/validations/careers";
 import { isLocale } from "@/i18n/routing";
 import type { Prisma } from "@/generated/prisma/client";
@@ -38,17 +42,17 @@ export async function submitApplication(formData: FormData, locale: string): Pro
     phone: formData.get("phone"),
     message: formData.get("message") ?? "",
     consent: formData.get("consent") === "true",
-    website: formData.get("website") ?? "",
+    hpField: formData.get("hpField") ?? "",
   });
   if (!parsed.success) return { ok: false, error: "invalid", fieldErrors: fieldErrorsFrom(parsed.error) };
-  if (parsed.data.website) return { ok: true }; // honeypot
+  if (parsed.data.hpField) return { ok: true }; // honeypot: a bot
 
   const ip = clientIp(await headers());
   if (!rateLimit(`apply:${ip}`, 5, 30 * 60_000).ok) return { ok: false, error: "rateLimited" };
 
   const job = await prisma.job.findFirst({
     where: { id: parsed.data.jobId, status: "PUBLISHED" },
-    include: { translations: { where: { locale: "en" }, select: { title: true } } },
+    include: { translations: { where: { locale: "en" }, select: { title: true, city: true } } },
   });
   if (!job || (job.closesAt && job.closesAt < new Date())) return { ok: false, error: "closed" };
 
@@ -62,8 +66,9 @@ export async function submitApplication(formData: FormData, locale: string): Pro
     return { ok: false, error: "generic" };
   }
 
+  let application;
   try {
-    await prisma.jobApplication.create({
+    application = await prisma.jobApplication.create({
       data: {
         jobId: job.id,
         jobLabel: `${job.translations[0]?.title ?? "Job"} (${job.refCode})`,
@@ -81,7 +86,42 @@ export async function submitApplication(formData: FormData, locale: string): Pro
     console.error(err);
     return { ok: false, error: "generic" };
   }
+
+  // Notify HR after the response is sent; the application is already saved in the dashboard.
+  const app = application;
+  const t = job.translations[0];
+  after(() => notifyCareers(app, { title: t?.title ?? "Job", city: t?.city, refCode: job.refCode }));
   return { ok: true };
+}
+
+async function notifyCareers(
+  app: { id: string; fullName: string; email: string; phone: string; message: string; locale: string; cvPath: string; cvName: string; cvMime: string; cvSize: number; createdAt: Date },
+  job: { title: string; city?: string; refCode: string },
+) {
+  try {
+    const cvFile = resolveCvPath(app.cvPath);
+    const [logo, cv] = await Promise.all([logoAttachment(), cvFile ? fs.readFile(/*turbopackIgnore: true*/ cvFile) : null]);
+    const { subject, html, text } = applicationEmail({
+      ...app,
+      jobTitle: job.title,
+      refCode: job.refCode,
+      city: job.city,
+      hasLogo: !!logo,
+    });
+    await sendMail({
+      to: CAREERS_EMAIL,
+      replyTo: { name: app.fullName, address: app.email },
+      subject,
+      html,
+      text,
+      attachments: [
+        ...(logo ? [logo] : []),
+        ...(cv ? [{ filename: app.cvName, content: cv, contentType: app.cvMime }] : []),
+      ],
+    });
+  } catch (err) {
+    console.error("[mail] application notification failed", app.id, err);
+  }
 }
 
 /* -------------------------------------------------------------------- Admin */

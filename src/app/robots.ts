@@ -1,9 +1,10 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
-import { SITE_URL } from "@/lib/site";
+import { getSiteUrl } from "@/lib/data";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  await connection(); // uses the runtime SITE_URL
+  await connection(); // the site address is edited in the dashboard
+  const siteUrl = await getSiteUrl();
   return {
     rules: [
       {
@@ -12,7 +13,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         disallow: ["/admin", "/api/", "/en/search", "/ar/search"],
       },
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
-    host: SITE_URL,
+    sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

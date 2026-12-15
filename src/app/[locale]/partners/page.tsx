@@ -7,22 +7,23 @@ import { PartnerRow } from "@/components/site/partner-row";
 import { ContactForm } from "@/components/site/contact-form";
 import { Reveal } from "@/components/site/reveal";
 import type { Locale } from "@/i18n/routing";
-import { COUNTRY_KEYS, getCompanyFilters, getPageCopy, getPageImages, getPartners } from "@/lib/data";
+import { COUNTRY_KEYS, getCompanyFilters, getPageCopy, getPageImages, getPartners, getPageSeo } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
+import { PageTags } from "@/components/site/page-tags";
 import { param } from "@/lib/params";
 import { buildMetadata } from "@/lib/seo";
-import { OG } from "@/content/og";
 import { ROUTES } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
-  const copy = await getPageCopy(locale);
+  const seo = await getPageSeo(locale, "partners");
   return buildMetadata({
     locale,
     path: ROUTES.partners,
-    title: copy.partners.seoTitle,
-    description: copy.partners.seoDescription,
-    image: OG.partners,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    image: seo.image,
   });
 }
 
@@ -67,6 +68,7 @@ export default async function PartnersPage({ searchParams }: PageProps<"/[locale
 
   return (
     <>
+      <PageTags page="partners" />
       <PageHero image={images["partners.heroImage"]} title={copy.partners.heroTitle} layout={HERO_TITLE.partners} art={HERO_ART.partners} body={copy.partners.heroBody} />
       <main id="content">
         {/* XD (design px): intro 845 wide, 229px below the nav · filter 82px below · rows 33px below the filter · form band 248px after the last row */}

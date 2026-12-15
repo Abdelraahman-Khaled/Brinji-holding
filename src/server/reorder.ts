@@ -13,18 +13,13 @@ type OrderDelegate = {
 
 const delegate = (model: Orderable) => prisma[model] as unknown as OrderDelegate;
 
-/** Move a row one place up or down, renumbering the list 1..n. */
-export async function moveRow(model: Orderable, id: string, direction: "up" | "down") {
-  const rows = await delegate(model).findMany({
-    orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-    select: { id: true, order: true },
-  });
-  const index = rows.findIndex((r) => r.id === id);
-  const target = direction === "up" ? index - 1 : index + 1;
-  if (index === -1 || target < 0 || target >= rows.length) return;
-  const ids = rows.map((r) => r.id);
-  [ids[index], ids[target]] = [ids[target], ids[index]];
+/** Save a whole new order (drag and drop). `ids` must be exactly the current rows. */
+export async function setOrder(model: Orderable, ids: string[]) {
+  const rows = await delegate(model).findMany({ select: { id: true, order: true } });
+  const known = new Set(rows.map((r) => r.id));
+  if (ids.length !== rows.length || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id))) return false;
   await prisma.$transaction(ids.map((rowId, i) => delegate(model).update({ where: { id: rowId }, data: { order: i + 1 } })));
+  return true;
 }
 
 export async function nextOrder(model: Orderable) {

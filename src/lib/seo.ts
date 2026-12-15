@@ -3,7 +3,7 @@ import { locales, localeTags, routing, type Locale } from "@/i18n/routing";
 import type { Localized, SiteImage } from "@/content/types";
 import { images, type ImageName } from "@/content/images.generated";
 import { OG, shareImage } from "@/content/og";
-import { SITE_URL } from "./site";
+import { getSettings } from "./data";
 
 interface BuildMetadataInput {
   locale: Locale;
@@ -17,6 +17,7 @@ interface BuildMetadataInput {
   type?: "website" | "article";
   publishedTime?: string;
   noIndex?: boolean;
+  keywords?: string[];
 }
 
 function encodePath(path: string) {
@@ -34,27 +35,27 @@ function decodeURIComponentSafe(value: string) {
   }
 }
 
-/** Absolute URL for a locale + path. */
-export function localeUrl(locale: Locale, path: string) {
-  return `${SITE_URL}/${locale}${encodePath(path)}`;
+/** Absolute URL for a locale + path. `base` is the site address (getSiteUrl()). */
+export function localeUrl(locale: Locale, path: string, base: string) {
+  return `${base}/${locale}${encodePath(path)}`;
 }
 
 /** hreflang map for <link rel="alternate"> and sitemap entries. */
-export function languageAlternates(path: string | Localized) {
+export function languageAlternates(path: string | Localized, base: string) {
   const paths: Localized = typeof path === "string" ? { en: path, ar: path } : path;
   const languages: Record<string, string> = {};
-  for (const l of locales) languages[localeTags[l].hreflang] = localeUrl(l, paths[l]);
-  languages["x-default"] = localeUrl(routing.defaultLocale, paths[routing.defaultLocale]);
+  for (const l of locales) languages[localeTags[l].hreflang] = localeUrl(l, paths[l], base);
+  languages["x-default"] = localeUrl(routing.defaultLocale, paths[routing.defaultLocale], base);
   return { paths, languages };
 }
 
-/** Share image: the page's own, else the branded default; always a JPEG/PNG URL (see shareImage). */
-function resolveImage(image?: ImageName | SiteImage | null): SiteImage {
-  if (!image) return OG.default;
+/** Share image: the page's own, else the site-wide Default OG Image, else the branded default; always a JPEG/PNG URL (see shareImage). */
+function resolveImage(image: ImageName | SiteImage | null | undefined, siteDefault: SiteImage | null): SiteImage {
+  if (!image) return siteDefault ? shareImage(siteDefault) : OG.default;
   return shareImage(typeof image === "string" ? images[image] : image);
 }
 
-export function buildMetadata({
+export async function buildMetadata({
   locale,
   path,
   title,
@@ -64,14 +65,18 @@ export function buildMetadata({
   type = "website",
   publishedTime,
   noIndex,
-}: BuildMetadataInput): Metadata {
-  const { paths, languages } = languageAlternates(path);
-  const canonical = localeUrl(locale, paths[locale]);
-  const og = resolveImage(image);
+  keywords,
+}: BuildMetadataInput): Promise<Metadata> {
+  const settings = await getSettings();
+  const base = settings.siteUrl;
+  const { paths, languages } = languageAlternates(path, base);
+  const canonical = localeUrl(locale, paths[locale], base);
+  const og = resolveImage(image, settings.ogImage[locale]);
 
   return {
     ...(title ? { title: absoluteTitle ? { absolute: title } : title } : {}),
     description,
+    ...(keywords?.length ? { keywords } : {}),
     alternates: { canonical, languages },
     openGraph: {
       type,

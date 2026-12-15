@@ -5,9 +5,8 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
-import { MoveButtons } from "@/components/admin/controls";
+import { SortableTable } from "@/components/admin/sortable-table";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { countryLabel } from "@/server/admin-data";
 
 export const metadata: Metadata = { title: "Companies" };
@@ -23,7 +22,7 @@ export default async function CompaniesPage() {
     <>
       <PageHeader
         title="Companies"
-        description="The group companies shown on Home, Our Businesses and in the filters. Order here = order on the site."
+        description="This order is used on Our Businesses and in the filters. The Home carousel has its own order (Site content → Home)."
         actions={
           <Button asChild>
             <Link href="/admin/companies/new">
@@ -35,43 +34,29 @@ export default async function CompaniesPage() {
       {rows.length === 0 ? (
         <EmptyState title="No companies yet" />
       ) : (
-        <div className="overflow-x-auto border border-black/5 bg-white">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-24">Order</TableHead>
-                <TableHead className="w-24">Logo</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Activity</TableHead>
-                <TableHead>Country</TableHead>
-                <TableHead>Filter</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((c, i) => (
-                <TableRow key={c.id}>
-                  <TableCell>
-                    <MoveButtons model="company" id={c.id} isFirst={i === 0} isLast={i === rows.length - 1} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="relative h-10 w-16">
-                      {c.logo ? <Image src={c.logo.path} alt="" fill sizes="64px" className="object-contain" /> : null}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Link href={`/admin/companies/${c.id}`} className="font-semibold text-teal-dark hover:text-primary">
-                      {c.name}
-                    </Link>
-                    <span className="block text-[0.75rem] text-gray-text">/{c.slug}</span>
-                  </TableCell>
-                  <TableCell>{c.translations[0]?.activity ?? "-"}</TableCell>
-                  <TableCell>{countryLabel(c.country)}</TableCell>
-                  <TableCell>{c.filterLabel}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <SortableTable
+          key={rows.map((c) => `${c.id}:${c.order}`).join()}
+          model="company"
+          headers={[{ label: "Logo", className: "w-24" }, { label: "Name" }, { label: "Activity" }, { label: "Country" }, { label: "Filter" }]}
+          rows={rows.map((c) => ({
+            id: c.id,
+            label: c.name,
+            cells: [
+              <div key="logo" className="relative h-10 w-16">
+                {c.logo ? <Image src={c.logo.path} alt="" fill sizes="64px" className="object-contain" /> : null}
+              </div>,
+              <div key="name">
+                <Link href={`/admin/companies/${c.id}`} className="font-semibold text-teal-dark hover:text-primary">
+                  {c.name}
+                </Link>
+                <span className="block text-[0.75rem] text-gray-text">/{c.slug}</span>
+              </div>,
+              c.translations[0]?.activity ?? "-",
+              countryLabel(c.country),
+              c.filterLabel,
+            ],
+          }))}
+        />
       )}
     </>
   );

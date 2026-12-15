@@ -8,7 +8,7 @@ import type { Localized } from "./types";
 const l = (en: string, ar: string): Localized => ({ en, ar });
 
 export const pageCopy = {
-  shared: {
+  home: {
     intro: {
       titleLine1: l("A holding", "شركة قابضة"),
       titleLine2: l("company with", "برؤية"),
@@ -39,13 +39,6 @@ export const pageCopy = {
         "أن نطوّر شركات متكاملة ونربط قدراتها ونبني علاقات دائمة، مع تقديم منتجات وخدمات عالية الجودة للأسواق التي نخدمها.",
       ),
     },
-  },
-  home: {
-    seoTitle: l("Brinji Holding: a holding company with a long-term vision", "برنجي القابضة: شركة قابضة برؤية طويلة الأمد"),
-    seoDescription: l(
-      "Family-owned holding company founded in 1998 with specialised businesses in food and beverage manufacturing, FMCG distribution, marketing and healthcare across Syria, Türkiye and the UAE.",
-      "شركة عائلية قابضة تأسست عام 1998 تضم شركات متخصصة في تصنيع الأغذية والمشروبات وتوزيع السلع الاستهلاكية والتسويق والرعاية الصحية في سوريا وتركيا والإمارات.",
-    ),
     businessesTitle: l("Our Businesses", "أعمالنا"),
     businessesBody: l(
       "The Holding brings together four complementary areas of activity. Each has its own companies, expertise and market role, supported by relationships across the Group.",
@@ -61,22 +54,43 @@ export const pageCopy = {
   },
   holding: {
     heroTitle: l("The Holding", "الشركة القابضة"),
-    seoDescription: l(
-      "Discover BRINJI Holding: its history since 1998, values, vision, mission and the group structure connecting its specialised companies.",
-      "تعرّف على برنجي القابضة: تاريخها منذ 1998 وقيمها ورؤيتها ورسالتها والهيكل الذي يربط شركاتها المتخصصة.",
-    ),
+    intro: {
+      titleLine1: l("A holding", "شركة قابضة"),
+      titleLine2: l("company with", "برؤية"),
+      titleLine3: l("a long-term", "طويلة"),
+      titleAccent: l("vision", "الأمد"),
+      body: l(
+        "Founded in 1998, <strong>BRINJI Holding</strong> is a family-owned holding company bringing together specialised businesses in food and beverage manufacturing, FMCG distribution and trade, marketing, and healthcare distribution. With a presence in Syria, Türkiye and the UAE, we connect complementary capabilities and build relationships with an international outlook.",
+        "تأسست <strong>برنجي القابضة</strong> عام 1998، وهي شركة عائلية قابضة تجمع شركات متخصصة في تصنيع الأغذية والمشروبات، وتوزيع السلع الاستهلاكية والتجارة، والتسويق، وتوزيع المنتجات الصحية. ومن خلال حضورنا في سوريا وتركيا والإمارات، نربط القدرات المتكاملة ونبني علاقات بمنظور دولي.",
+      ),
+      statFounded: l("1998", "1998"),
+      statCompanies: l("8", "8"),
+      statCountries: l("3", "3"),
+    },
+    values: {
+      title: l("Our values", "قيمنا"),
+      body: l(
+        "Integrity guides our decisions and relationships. Excellence shapes our approach to products and services. Innovation responds to changing needs. Collaboration connects our people and partners. Responsibility keeps our long-term impact in view as our businesses develop.",
+        "النزاهة توجّه قراراتنا وعلاقاتنا، والتميّز يصوغ نهجنا في المنتجات والخدمات، والابتكار يستجيب للاحتياجات المتغيرة، والتعاون يجمع موظفينا وشركاءنا، والمسؤولية تُبقي أثرنا طويل الأمد نصب أعيننا.",
+      ),
+      visionTitle: l("Vision", "الرؤية"),
+      visionBody: l(
+        "To develop a holding company recognised for the quality of its businesses, responsible growth and the long-term value it creates for people and partners.",
+        "أن نطوّر شركة قابضة يُعرف عنها جودة شركاتها ونموّها المسؤول والقيمة طويلة الأمد التي تقدّمها لموظفيها وشركائها ومجتمعاتها.",
+      ),
+      missionTitle: l("Mission", "الرسالة"),
+      missionBody: l(
+        "To develop complementary businesses, connect their capabilities and build lasting relationships, while delivering quality products and services through our specialised companies.",
+        "أن نطوّر شركات متكاملة ونربط قدراتها ونبني علاقات دائمة، مع تقديم منتجات وخدمات عالية الجودة للأسواق التي نخدمها.",
+      ),
+    },
     structure: l(
       "<strong>The Holding and its companies</strong> BRINJI Holding brings specialised companies together within a shared group structure. Each company focuses on its own activities and market responsibilities, while complementary capabilities connect manufacturing, trade, distribution and marketing across the Group.",
       "<strong>الشركة القابضة وشركاتها.</strong> تجمع برنجي القابضة شركات متخصصة ضمن هيكل موحّد للمجموعة. تركّز كل شركة على أنشطتها ومسؤولياتها في السوق، بينما تربط القدرات المتكاملة بين التصنيع والتجارة والتوزيع والتسويق في أنحاء المجموعة.",
     ),
-    timelineTitle: l("Our journey", "مسيرتنا"),
   },
   businesses: {
     heroTitle: l("Our Businesses", "أعمالنا"),
-    seoDescription: l(
-      "Eight specialised companies in food manufacturing, beverages, FMCG distribution, marketing and healthcare distribution form the BRINJI Holding group.",
-      "ثماني شركات متخصصة في تصنيع الأغذية والمشروبات وتوزيع السلع الاستهلاكية والتسويق وتوزيع المنتجات الصحية تشكّل مجموعة برنجي القابضة.",
-    ),
     intro: l(
       "Eight specialised companies form the current BRINJI Holding group. Explore each business to understand its activities, location and role within the Holding.",
       "تتكوّن مجموعة برنجي القابضة حالياً من ثماني شركات متخصصة. استكشف كل شركة لتتعرّف على أنشطتها وموقعها ودورها ضمن المجموعة.",
@@ -88,11 +102,6 @@ export const pageCopy = {
       "We believe great achievements are built on strong partnerships. Together with our trusted business partners, we create lasting value, foster innovation, and drive mutual success.",
       "نؤمن بأن الإنجازات الكبيرة تُبنى على شراكات قوية. ومع شركائنا الموثوقين نصنع قيمة دائمة ونعزّز الابتكار ونحقّق النجاح المشترك.",
     ),
-    seoTitle: l("Partners", "الشركاء"),
-    seoDescription: l(
-      "International brands and manufacturers partnering with BRINJI Holding companies across Syria, Türkiye and the UAE.",
-      "علامات تجارية ومصنّعون عالميون يتعاونون مع شركات برنجي القابضة في سوريا وتركيا والإمارات.",
-    ),
     intro: l(
       "We welcome conversations with international brands, manufacturers, suppliers and business partners whose capabilities complement the Group. Tell us about your organisation, the markets you are considering and the opportunity you would like to explore.",
       "نرحّب بالحوار مع العلامات التجارية العالمية والمصنّعين والموردين وشركاء الأعمال الذين تتكامل قدراتهم مع المجموعة. حدّثنا عن مؤسستك والأسواق التي تستهدفها والفرصة التي تودّ مناقشتها.",
@@ -100,10 +109,6 @@ export const pageCopy = {
   },
   news: {
     heroTitle: l("News & Media", "الأخبار والإعلام"),
-    seoDescription: l(
-      "Latest stories, announcements and media from BRINJI Holding and its companies.",
-      "آخر القصص والإعلانات والمواد الإعلامية من برنجي القابضة وشركاتها.",
-    ),
     intro: l(
       "Discover our latest stories and explore our publications, executive speeches, and news archives.",
       "اكتشف أحدث قصصنا واستعرض منشوراتنا وكلمات قياداتنا وأرشيف أخبارنا.",
@@ -111,10 +116,6 @@ export const pageCopy = {
   },
   careers: {
     heroTitle: l("Careers", "الوظائف"),
-    seoDescription: l(
-      "Join BRINJI Holding. Explore open positions across our companies in Syria, Türkiye and the UAE.",
-      "انضم إلى برنجي القابضة واستكشف الوظائف الشاغرة في شركاتنا في سوريا وتركيا والإمارات.",
-    ),
     title: l("Make It With Us at Brinji Holding", "اصنع مستقبلك معنا في برنجي القابضة"),
     body: l(
       "At Brinji Holding Company, our people are the heart of everything we do. Across our group of companies, we offer a welcoming, supportive workplace where your ideas are valued and your career can grow in new directions. Join a team that works together, learns together, and succeeds together.",
@@ -123,10 +124,6 @@ export const pageCopy = {
   },
   contact: {
     heroTitle: l("Contact", "تواصل معنا"),
-    seoDescription: l(
-      "Contact BRINJI Holding offices in Syria, the UAE and Türkiye, or send us a message.",
-      "تواصل مع مكاتب برنجي القابضة في سوريا والإمارات وتركيا أو أرسل لنا رسالة.",
-    ),
   },
   search: {
     heroTitle: l("Search", "بحث"),

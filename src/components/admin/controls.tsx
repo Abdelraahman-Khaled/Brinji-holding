@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Loader2, Save, Trash2 } from "lucide-react";
+import { Loader2, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
@@ -16,7 +16,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { moveItem } from "@/server/actions/directory";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -83,37 +82,6 @@ export function DeleteButton({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
-}
-
-export function MoveButtons({
-  model,
-  id,
-  isFirst,
-  isLast,
-}: {
-  model: Parameters<typeof moveItem>[0];
-  id: string;
-  isFirst: boolean;
-  isLast: boolean;
-}) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const move = (direction: "up" | "down") =>
-    start(async () => {
-      const res = await moveItem(model, id, direction);
-      if (!res.ok) toast.error(res.error);
-      router.refresh();
-    });
-  return (
-    <div className="flex">
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Move up" disabled={isFirst || pending} onClick={() => move("up")}>
-        <ArrowUp />
-      </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Move down" disabled={isLast || pending} onClick={() => move("down")}>
-        <ArrowDown />
-      </Button>
-    </div>
   );
 }
 

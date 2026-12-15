@@ -27,7 +27,7 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
     formState: { errors, isSubmitting },
   } = useForm<ContactInput>({
     resolver: zodResolver(contactSchema),
-    defaultValues: { topic: defaultTopic, fullName: "", email: "", phone: "", message: "", website: "", page },
+    defaultValues: { topic: defaultTopic, fullName: "", email: "", phone: "", message: "", hpField: "", page },
     mode: "onTouched",
   });
 
@@ -78,8 +78,8 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
             {/* honeypot */}
             <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
               <label>
-                Website
-                <input type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+                Leave this empty
+                <input type="text" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" {...register("hpField")} />
               </label>
             </div>
             <input type="hidden" {...register("page")} />

@@ -2,32 +2,27 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { Link } from "@/i18n/navigation";
+import { CompanyLink } from "./company-link";
 import type { Company } from "@/lib/data";
-import { ROUTES } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Img } from "./img";
-
-/** Time each company stays in the centre before the list moves on. */
-const ROTATE_MS = 2500;
 
 /**
  * "Companies" list from the home mockup: three rows visible, the middle one enlarged
  * with a gold rule. Rotates automatically (never pauses, even on hover/focus) and is clickable.
  */
-export function CompaniesShowcase({ title, companies: all }: { title: string; companies: Company[] }) {
-  // XD start state: B2B above, SAWAB active, Top Brands below (default order is SAWAB, B2B Syria, Top Brands, …)
-  const companies = all.length > 2 ? [all[1], all[0], ...all.slice(2)] : all;
+export function CompaniesShowcase({ title, companies, intervalMs }: { title: string; companies: Company[]; intervalMs: number }) {
+  // Order and speed come from the dashboard (see getCompaniesCarousel): the first company starts in the middle
   const reduce = useReducedMotion();
-  const [active, setActive] = useState(Math.min(1, companies.length - 1));
+  const [active, setActive] = useState(0);
   const count = companies.length;
 
   // Keeps rotating even on hover/select; keyed on `active` so a manual pick gets a full beat before moving on
   useEffect(() => {
     if (reduce || count < 2) return;
-    const id = window.setTimeout(() => setActive((i) => (i + 1) % count), ROTATE_MS);
+    const id = window.setTimeout(() => setActive((i) => (i + 1) % count), intervalMs);
     return () => window.clearTimeout(id);
-  }, [reduce, count, active]);
+  }, [reduce, count, active, intervalMs]);
 
   if (count === 0) return null;
   const visible = [-1, 0, 1].map((offset) => ({ offset, index: (active + offset + count) % count }));
@@ -55,8 +50,8 @@ export function CompaniesShowcase({ title, companies: all }: { title: string; co
                     transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                     className="lg:relative lg:h-d-222"
                   >
-                    <Link
-                      href={`${ROUTES.businesses}/${c.slug}`}
+                    <CompanyLink
+                      website={c.website}
                       onClick={(e) => {
                         if (!isActive) {
                           e.preventDefault();
@@ -101,7 +96,7 @@ export function CompaniesShowcase({ title, companies: all }: { title: string; co
                         animate={{ scaleX: isActive ? 1 : 0 }}
                         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                       />
-                    </Link>
+                    </CompanyLink>
                   </motion.li>
                 );
               })}

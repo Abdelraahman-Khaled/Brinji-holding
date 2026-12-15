@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, Wand2 } from "lucide-react";
+import { useRef } from "react";
 import { Controller, useFormContext, useWatch, type FieldValues, type Path } from "react-hook-form";
 import { cn } from "@/lib/utils";
 import { slugify } from "@/lib/validations/common";
@@ -11,7 +12,13 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { MediaPicker, type MediaItem } from "./media-picker";
-import { RichTextEditor } from "./rich-text-editor";
+import RichTextEditor from "./rich-text-editor-client";
+
+/** Handle exposed by the editor's ref */
+export type EditorHandle = { getContent: () => { json: string; html: string } };
+
+/** The editor reports an empty document as "<p></p>"; store it as "" so required checks work */
+export const isEmptyHtml = (html: string) => html.replace(/<p>\s*<\/p>|<br\s*\/?>|\s/g, "") === "";
 
 export const LOCALE_META = {
   en: { label: "English", dir: "ltr" as const },
@@ -291,6 +298,7 @@ export function RichTextField<T extends FieldValues>({
 }) {
   const { control, setValue } = useFormContext<T>();
   const error = useFieldError(name);
+  const editorRef = useRef<EditorHandle>(null);
   return (
     <FieldShell label={label} error={error}>
       <Controller
@@ -298,14 +306,16 @@ export function RichTextField<T extends FieldValues>({
         name={name}
         render={({ field }) => (
           <RichTextEditor
-            value={field.value ?? ""}
-            dir={dir}
-            compact={compact}
-            invalid={!!error}
-            onChange={(html, json) => {
-              field.onChange(html);
+            ref={editorRef}
+            initialHtml={field.value ?? ""}
+            direction={dir}
+            placeholder={dir === "rtl" ? "اكتب المحتوى هنا..." : "Start typing your content here..."}
+            minHeight={compact ? "200px" : "300px"}
+            showSaveButton={false}
+            onContentChange={(html) => {
+              field.onChange(isEmptyHtml(html) ? "" : html);
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              if (jsonName) setValue(jsonName, JSON.stringify(json) as any, { shouldDirty: true });
+              if (jsonName) setValue(jsonName, (editorRef.current?.getContent().json ?? "") as any, { shouldDirty: true });
             }}
           />
         )}

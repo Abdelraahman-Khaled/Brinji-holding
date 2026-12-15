@@ -21,7 +21,7 @@ import {
   type PartnerInput,
   type TimelineInput,
 } from "@/lib/validations/content";
-import { moveRow, nextOrder } from "../reorder";
+import { nextOrder, setOrder } from "../reorder";
 import { expire, invalid, LOCALES, nullable, prismaError, type ActionResult } from "../action-utils";
 
 type Saved = ActionResult<{ id: string }>;
@@ -251,10 +251,12 @@ const ORDER_TAGS = {
   department: TAGS.departments,
 } as const;
 
-export async function moveItem(model: keyof typeof ORDER_TAGS, id: string, direction: "up" | "down"): Promise<ActionResult> {
+/** Drag-and-drop: the full list of ids in their new order */
+export async function reorderItems(model: keyof typeof ORDER_TAGS, ids: string[]): Promise<ActionResult> {
   await requireAdmin();
-  if (!(model in ORDER_TAGS) || (direction !== "up" && direction !== "down")) return { ok: false, error: "Invalid request." };
-  await moveRow(model, id, direction);
+  if (!(model in ORDER_TAGS) || !Array.isArray(ids) || ids.some((id) => typeof id !== "string")) return { ok: false, error: "Invalid request." };
+  const ok = await setOrder(model, ids);
+  if (!ok) return { ok: false, error: "The list changed in the meantime. Reload the page and try again." };
   expire(ORDER_TAGS[model]);
-  return { ok: true };
+  return { ok: true, message: "Order saved." };
 }

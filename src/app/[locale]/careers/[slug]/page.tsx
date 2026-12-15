@@ -7,11 +7,11 @@ import { Reveal } from "@/components/site/reveal";
 import { ApplyForm } from "@/components/site/apply-form";
 import { Link } from "@/i18n/navigation";
 import { locales, type Locale } from "@/i18n/routing";
-import { getJobBySlug, getPageCopy, getPageImages } from "@/lib/data";
+import { getJobBySlug, getPageCopy, getPageImages, getSiteUrl } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { getCurrentLocale } from "@/lib/locale";
 import { buildMetadata, localeUrl } from "@/lib/seo";
-import { ROUTES, SITE_URL } from "@/lib/site";
+import { ROUTES } from "@/lib/site";
 
 const COUNTRY_CODES = { syria: "SY", turkiye: "TR", uae: "AE" } as const;
 
@@ -57,6 +57,7 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
     job.closesAt ? { icon: CalendarClock, label: t("closesOn"), value: `${t("closesOn")} ${formatDate(locale, job.closesAt)}` } : null,
   ].filter(Boolean) as { icon: typeof Building2; label: string; value: string }[];
 
+  const siteUrl = await getSiteUrl();
   const jobPostingJsonLd = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -69,8 +70,8 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
     hiringOrganization: {
       "@type": "Organization",
       name: job.companyName,
-      sameAs: `${SITE_URL}/${locale}`,
-      logo: `${SITE_URL}/images/brand/brinji-logo.webp`,
+      sameAs: `${siteUrl}/${locale}`,
+      logo: `${siteUrl}/images/brand/brinji-logo.webp`,
     },
     jobLocation: {
       "@type": "Place",
@@ -80,7 +81,7 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
         ...(job.companyCountry ? { addressCountry: COUNTRY_CODES[job.companyCountry] } : {}),
       },
     },
-    url: localeUrl(locale, jobPaths(job.slugs)[locale]),
+    url: localeUrl(locale, jobPaths(job.slugs)[locale], siteUrl),
   };
 
   return (
@@ -111,7 +112,7 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
           </Reveal>
           <div className="prose-brand mt-10" dangerouslySetInnerHTML={{ __html: job.descriptionHtml }} />
 
-          <div className="mt-14" id="apply">
+          <div className="mt-14 scroll-mt-28" id="apply">
             {isClosed ? (
               <p className="border-s-4 border-primary bg-gray-light p-6 text-18 text-teal-dark" role="status">
                 {t("closed")}

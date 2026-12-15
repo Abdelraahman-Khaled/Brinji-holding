@@ -6,10 +6,10 @@ import { DirectionProvider } from "@/components/ui/direction";
 import { BackToTop } from "@/components/site/back-to-top";
 import { Footer } from "@/components/site/footer";
 import { MotionProvider } from "@/components/site/motion-provider";
+import { SiteTags } from "@/components/site/site-tags";
 import { getDirection, locales } from "@/i18n/routing";
 import { getSettings } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
-import { SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { OG, shareImage } from "@/content/og";
 import { almarai, redaction } from "../fonts";
@@ -23,9 +23,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
   const t = await getTranslations("meta");
   const settings = await getSettings();
-  const og = settings.ogImage ? shareImage(settings.ogImage) : OG.default;
+  const ogImage = settings.ogImage[locale];
+  const og = ogImage ? shareImage(ogImage) : OG.default;
   return {
-    metadataBase: new URL(SITE_URL),
+    metadataBase: new URL(settings.siteUrl),
     title: { default: settings.seoTitle[locale], template: `%s | ${t("siteName")}` },
     description: settings.seoDescription[locale],
     applicationName: t("siteName"),
@@ -49,8 +50,8 @@ async function OrganizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: meta("siteName"),
-    url: `${SITE_URL}/${locale}`,
-    logo: `${SITE_URL}/images/brand/brinji-logo.webp`,
+    url: `${settings.siteUrl}/${locale}`,
+    logo: `${settings.siteUrl}/images/brand/brinji-logo.webp`,
     foundingDate: "1998",
     telephone: settings.phone,
     ...(settings.email ? { email: settings.email } : {}),
@@ -60,6 +61,14 @@ async function OrganizationJsonLd() {
   return (
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json).replace(/</g, "\\u003c") }} />
   );
+}
+
+/** Dashboard → SEO & Tracking: HeaderMetaTag and BodyMetaTag for the page language */
+async function TrackingTags({ slot }: { slot: "header" | "body" }) {
+  const locale = await getCurrentLocale();
+  const settings = await getSettings();
+  const html = slot === "header" ? settings.headerTags[locale] : settings.bodyTags[locale];
+  return <SiteTags html={html} name={`${slot}-tag`} />;
 }
 
 /** Shown only while the request-time content streams in */
@@ -81,6 +90,10 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
       suppressHydrationWarning
     >
       <body className="site-scale flex min-h-dvh flex-col">
+        <Suspense fallback={null}>
+          <TrackingTags slot="header" />
+          <TrackingTags slot="body" />
+        </Suspense>
         <NextIntlClientProvider>
           <DirectionProvider dir={dir}>
             <MotionProvider>

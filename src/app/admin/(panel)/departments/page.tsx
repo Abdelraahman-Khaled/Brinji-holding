@@ -4,9 +4,8 @@ import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
-import { MoveButtons } from "@/components/admin/controls";
+import { SortableTable } from "@/components/admin/sortable-table";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const metadata: Metadata = { title: "Departments" };
 
@@ -32,34 +31,29 @@ export default async function DepartmentsPage() {
       {rows.length === 0 ? (
         <EmptyState title="No departments yet" />
       ) : (
-        <div className="overflow-x-auto border border-black/5 bg-white">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-24">Order</TableHead>
-                <TableHead>English</TableHead>
-                <TableHead>Arabic</TableHead>
-                <TableHead>Slug</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((d, i) => (
-                <TableRow key={d.id}>
-                  <TableCell>
-                    <MoveButtons model="department" id={d.id} isFirst={i === 0} isLast={i === rows.length - 1} />
-                  </TableCell>
-                  <TableCell>
-                    <Link href={`/admin/departments/${d.id}`} className="font-semibold text-teal-dark hover:text-primary">
-                      {d.translations.find((t) => t.locale === "en")?.name ?? d.slug}
-                    </Link>
-                  </TableCell>
-                  <TableCell dir="rtl" className="text-start">{d.translations.find((t) => t.locale === "ar")?.name ?? ""}</TableCell>
-                  <TableCell className="text-[0.8125rem] text-gray-text">{d.slug}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <SortableTable
+          key={rows.map((d) => `${d.id}:${d.order}`).join()}
+          model="department"
+          headers={[{ label: "English" }, { label: "Arabic" }, { label: "Slug" }]}
+          rows={rows.map((d) => {
+            const en = d.translations.find((t) => t.locale === "en")?.name ?? d.slug;
+            return {
+              id: d.id,
+              label: en,
+              cells: [
+                <Link key="en" href={`/admin/departments/${d.id}`} className="font-semibold text-teal-dark hover:text-primary">
+                  {en}
+                </Link>,
+                <span key="ar" dir="rtl" className="block text-start">
+                  {d.translations.find((t) => t.locale === "ar")?.name ?? ""}
+                </span>,
+                <span key="slug" className="text-[0.8125rem] text-gray-text">
+                  {d.slug}
+                </span>,
+              ],
+            };
+          })}
+        />
       )}
     </>
   );

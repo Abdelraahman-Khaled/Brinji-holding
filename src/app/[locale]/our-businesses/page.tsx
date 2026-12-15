@@ -2,19 +2,22 @@ import type { Metadata } from "next";
 import { CubesHero } from "@/components/site/hero";
 import { BusinessCard } from "@/components/site/business-card";
 import { Reveal, RevealGroup, RevealItem } from "@/components/site/reveal";
-import { getCompanies, getPageCopy, getPageImages, getTimeline } from "@/lib/data";
+import { getCompanies, getPageCopy, getPageImages, getTimeline, getPageSeo } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
+import { PageTags } from "@/components/site/page-tags";
 import { buildMetadata } from "@/lib/seo";
 import { ROUTES } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
-  const copy = await getPageCopy(locale);
+  const seo = await getPageSeo(locale, "businesses");
   return buildMetadata({
     locale,
     path: ROUTES.businesses,
-    title: copy.businesses.heroTitle,
-    description: copy.businesses.seoDescription,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    image: seo.image,
   });
 }
 
@@ -29,6 +32,7 @@ export default async function BusinessesPage() {
 
   return (
     <>
+      <PageTags page="businesses" />
       <CubesHero milestones={timeline.filter((t) => t.inHero)} image={images["businesses.heroImage"]} />
       {/* XD (design px): intro 845 wide, 164px below the nav · cards 554×555, 126 / 125 apart, on the content edge, 138px below the intro · 292px before the footer */}
       <main id="content" className="py-20 lg:pt-d-164 lg:pb-d-292">

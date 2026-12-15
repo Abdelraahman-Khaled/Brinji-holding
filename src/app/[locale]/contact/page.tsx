@@ -3,23 +3,24 @@ import { Suspense } from "react";
 import { HERO_ART, HERO_TITLE, PageHero } from "@/components/site/hero";
 import { OfficeBlock } from "@/components/site/office-block";
 import { ContactForm } from "@/components/site/contact-form";
-import { getOffices, getPageCopy, getPageImages } from "@/lib/data";
+import { getOffices, getPageCopy, getPageImages, getPageSeo } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
+import { PageTags } from "@/components/site/page-tags";
 import { param } from "@/lib/params";
 import { buildMetadata } from "@/lib/seo";
-import { OG } from "@/content/og";
 import { ROUTES } from "@/lib/site";
 import { CONTACT_TOPICS, type ContactTopic } from "@/lib/validations/contact";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
-  const copy = await getPageCopy(locale);
+  const seo = await getPageSeo(locale, "contact");
   return buildMetadata({
     locale,
     path: ROUTES.contact,
-    title: copy.contact.heroTitle,
-    description: copy.contact.seoDescription,
-    image: OG.contact,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    image: seo.image,
   });
 }
 
@@ -40,6 +41,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/[locale]
 
   return (
     <>
+      <PageTags page="contact" />
       <PageHero image={images["contact.heroImage"]} title={copy.contact.heroTitle} layout={HERO_TITLE.contact} art={HERO_ART.contact} />
       <main id="content">
         <div className="py-20 lg:pt-d-388 lg:pb-d-283">

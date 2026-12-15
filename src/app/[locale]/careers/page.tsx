@@ -8,12 +8,12 @@ import { TitleOnLine } from "@/components/site/title-on-line";
 import { Reveal, RevealGroup, RevealItem } from "@/components/site/reveal";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { getDepartments, getJobCities, getJobs, getPageCopy, getPageImages } from "@/lib/data";
+import { getDepartments, getJobCities, getJobs, getPageCopy, getPageImages, getPageSeo } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
+import { PageTags } from "@/components/site/page-tags";
 import { pageParam, param } from "@/lib/params";
 import { Pagination } from "@/components/site/pagination";
 import { buildMetadata } from "@/lib/seo";
-import { OG } from "@/content/og";
 import { ROUTES } from "@/lib/site";
 
 const INITIAL_JOBS = 3;
@@ -21,13 +21,14 @@ const PER_PAGE = 10;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
-  const copy = await getPageCopy(locale);
+  const seo = await getPageSeo(locale, "careers");
   return buildMetadata({
     locale,
     path: ROUTES.careers,
-    title: copy.careers.heroTitle,
-    description: copy.careers.seoDescription,
-    image: OG.careers,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    image: seo.image,
   });
 }
 
@@ -68,7 +69,7 @@ async function JobList({ locale, searchParams }: { locale: Locale; searchParams:
           ))}
         </RevealGroup>
       ) : (
-        <p className="py-10 text-center text-18">{t("noJobs")}</p>
+        <p className="py-10 text-center text-18">{t(filtered ? "noJobs" : "noOpenJobs")}</p>
       )}
       {!showAll && total > items.length ? (
         <div className="mt-12 flex justify-center lg:mt-d-80">
@@ -99,6 +100,7 @@ export default async function CareersPage({ searchParams }: PageProps<"/[locale]
 
   return (
     <>
+      <PageTags page="careers" />
       <PageHero image={images["careers.heroImage"]} title={copy.careers.heroTitle} layout={HERO_TITLE.careers} art={HERO_ART.careers} />
       <main id="content">
         {/* XD (design px): form 180px below the nav · heading 185 below the form · Latest Jobs rule at 2168 · cards 138 into the band, 43 apart · button 80 below, 78 above the band end · departments 127 below the band, 183 above the footer */}

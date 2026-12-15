@@ -8,11 +8,11 @@ import { NewsCard } from "@/components/site/news-card";
 import { Reveal } from "@/components/site/reveal";
 import { Link } from "@/i18n/navigation";
 import { locales } from "@/i18n/routing";
-import { getPageCopy, getPageImages, getPostBySlug, getPosts } from "@/lib/data";
+import { getPageCopy, getPageImages, getPostBySlug, getPosts, getSiteUrl } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { getCurrentLocale } from "@/lib/locale";
 import { buildMetadata, localeUrl } from "@/lib/seo";
-import { ROUTES, SITE_URL } from "@/lib/site";
+import { ROUTES } from "@/lib/site";
 
 function postPaths(slugs: Record<(typeof locales)[number], string>) {
   return Object.fromEntries(locales.map((l) => [l, `${ROUTES.news}/${slugs[l]}`])) as Record<(typeof locales)[number], string>;
@@ -48,6 +48,7 @@ export default async function PostPage({ params }: PageProps<"/[locale]/news/[sl
   ]);
   const others = related.items.filter((p) => p.id !== post.id).slice(0, 3);
 
+  const siteUrl = await getSiteUrl();
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -55,9 +56,9 @@ export default async function PostPage({ params }: PageProps<"/[locale]/news/[sl
     description: post.seoDescription,
     datePublished: post.publishedAt,
     inLanguage: locale,
-    image: [new URL(post.ogImage.src, SITE_URL).toString()],
-    mainEntityOfPage: localeUrl(locale, postPaths(post.slugs)[locale]),
-    publisher: { "@type": "Organization", name: "Brinji Holding", logo: { "@type": "ImageObject", url: `${SITE_URL}/images/brand/brinji-logo.webp` } },
+    image: [new URL(post.ogImage.src, siteUrl).toString()],
+    mainEntityOfPage: localeUrl(locale, postPaths(post.slugs)[locale], siteUrl),
+    publisher: { "@type": "Organization", name: "Brinji Holding", logo: { "@type": "ImageObject", url: `${siteUrl}/images/brand/brinji-logo.webp` } },
   };
 
   return (
@@ -72,12 +73,10 @@ export default async function PostPage({ params }: PageProps<"/[locale]/news/[sl
           <Reveal>
             <p className="mt-10 text-14 text-gray-text">
               <time dateTime={post.publishedAt}>{formatDate(locale, post.publishedAt)}</time>
-              {post.companySlug ? (
+              {post.companyName ? (
                 <>
                   {" · "}
-                  <Link href={`${ROUTES.businesses}/${post.companySlug}`} className="text-primary hover:underline">
-                    {post.companyName}
-                  </Link>
+                  <span className="text-primary">{post.companyName}</span>
                 </>
               ) : null}
             </p>

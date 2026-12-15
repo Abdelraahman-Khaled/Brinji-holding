@@ -1,0 +1,371 @@
+/* Tiptap Editor Styles */
+
+.tiptap-editor-wrapper {
+  border: 1px solid #e5e7eb;
+  border-radius: 0.75rem;
+  background-color: #ffffff;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.dark .tiptap-editor-wrapper {
+  border-color: #374151;
+  background-color: #111827;
+}
+
+.tiptap-editor-wrapper:focus-within {
+  border-color: #3b82f6;
+}
+
+/* Toolbar */
+.tiptap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid #e5e7eb;
+  background-color: #f9fafb;
+  padding: 0.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.dark .tiptap-toolbar {
+  border-color: #374151;
+  background-color: #1f2937;
+}
+
+.tiptap-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-right: 1px solid #e5e7eb;
+  padding-left: 0.25rem;
+  padding-right: 0.5rem;
+  margin-right: 0.25rem;
+}
+
+.tiptap-toolbar-group:last-child {
+  border-right: none;
+  margin-right: 0;
+}
+
+.dark .tiptap-toolbar-group {
+  border-color: #374151;
+}
+
+.tiptap-toolbar-button {
+  display: flex;
+  height: 2rem;
+  width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  color: #4b5563;
+  transition: all 0.2s;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.dark .tiptap-toolbar-button {
+  color: #9ca3af;
+}
+
+.tiptap-toolbar-button:hover:not(:disabled) {
+  background-color: #e5e7eb;
+  color: #111827;
+}
+
+.dark .tiptap-toolbar-button:hover:not(:disabled) {
+  background-color: #374151;
+  color: #f9fafb;
+}
+
+.tiptap-toolbar-button.is-active {
+  background-color: #dbeafe;
+  color: #2563eb;
+  font-weight: bold;
+}
+
+.dark .tiptap-toolbar-button.is-active {
+  background-color: rgba(37, 99, 235, 0.2);
+  color: #60a5fa;
+}
+
+.tiptap-toolbar-button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Editor Content */
+.tiptap {
+  min-height: var(--editor-min-height, 500px);
+  padding: 1.5rem;
+  outline: none;
+}
+
+.tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: #9ca3af;
+}
+
+.dark .tiptap p.is-editor-empty:first-child::before {
+  color: #4b5563;
+}
+
+/* Tables */
+.tiptap table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1.5rem 0;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.dark .tiptap table {
+  border-color: #374151;
+}
+
+.tiptap table td,
+.tiptap table th {
+  min-width: 1em;
+  border: 1px solid #e5e7eb;
+  padding: 0.75rem;
+  position: relative;
+  vertical-align: top;
+  box-sizing: border-box;
+}
+
+.dark .tiptap table td,
+.dark .tiptap table th {
+  border-color: #374151;
+}
+
+.tiptap table th {
+  background-color: #f3f4f6;
+  font-weight: bold;
+  text-align: left;
+}
+
+.dark .tiptap table th {
+  background-color: rgba(55, 65, 81, 0.5);
+}
+
+.tiptap table .selectedCell:after {
+  z-index: 2;
+  position: absolute;
+  content: "";
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(200, 200, 255, 0.2);
+  pointer-events: none;
+}
+
+.tiptap table .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: #60a5fa;
+  pointer-events: none;
+}
+
+/* Task lists */
+.tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+}
+
+.tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+.tiptap ul[data-type="taskList"] label {
+  flex: 0 0 auto;
+  margin-inline-end: 0.75rem;
+  user-select: none;
+}
+
+.tiptap ul[data-type="taskList"] div {
+  flex: 1 1 auto;
+}
+
+/* General Prose adjustments */
+.tiptap h1 {
+  font-size: 2.25rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+}
+.tiptap h2 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.tiptap h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.tiptap p {
+  margin-bottom: 1rem;
+  line-height: 1.6;
+}
+.tiptap blockquote {
+  border-inline-start: 4px solid #e5e7eb;
+  padding-inline-start: 1rem;
+  font-style: italic;
+  color: #4b5563;
+}
+.dark .tiptap blockquote {
+  border-inline-start-color: #374151;
+  color: #9ca3af;
+}
+.tiptap code {
+  background-color: #f3f4f6;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  font-family: monospace;
+}
+.dark .tiptap code {
+  background-color: #1f2937;
+}
+.tiptap pre {
+  background-color: #1f2937;
+  color: #f9fafb;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+}
+
+/* Lists, links, images: Tailwind's preflight removes list markers and link styles */
+.tiptap ul,
+.prose ul {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}
+
+.tiptap ol,
+.prose ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+}
+
+.prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.tiptap li > p {
+  margin-bottom: 0.25rem;
+}
+
+.tiptap a {
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dark .tiptap a {
+  color: #60a5fa;
+}
+
+.tiptap img,
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Inline code style must not apply inside code blocks */
+.tiptap pre code {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+}
+
+/* RTL */
+.tiptap[dir="rtl"] {
+  text-align: right;
+}
+
+.tiptap[dir="rtl"] table th {
+  text-align: right;
+}
+
+.tiptap[dir="rtl"] p.is-editor-empty:first-child::before {
+  float: right;
+}
+
+/* Wide / resized tables scroll instead of breaking the layout */
+.tiptap .tableWrapper {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+}
+
+.tiptap .tableWrapper table {
+  margin: 0;
+}
+
+.tiptap.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Tables in preview mode (content rendered with dangerouslySetInnerHTML) */
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1.5rem 0;
+}
+
+.prose table td,
+.prose table th {
+  border: 1px solid #e5e7eb;
+  padding: 0.75rem;
+  vertical-align: top;
+  text-align: start;
+}
+
+.prose table th {
+  background-color: #f3f4f6;
+  font-weight: bold;
+}
+
+.dark .prose table td,
+.dark .prose table th {
+  border-color: #374151;
+}
+
+.dark .prose table th {
+  background-color: rgba(55, 65, 81, 0.5);
+}
+
+/* Video embeds (same markup as the old Quill editor: iframe.ql-video) */
+.tiptap iframe,
+.prose iframe.ql-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 0;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+}
+
+.tiptap .ProseMirror-selectednode {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

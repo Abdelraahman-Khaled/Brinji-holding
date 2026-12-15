@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
-import { useLocale } from "next-intl";
 import type { TimelineItem } from "@/lib/data";
 
 /**
@@ -18,22 +17,6 @@ const SLOTS = [
   { x: 1327, y: 521, w: 270, h: 97, pad: 6, pt: 3 }, // XD: mid-face, not on a cube corner
   { x: 1623, y: 173, w: 270, h: 237, pad: 6, pt: 13 },
 ] as const;
-
-/**
- * TEMPORARY demo data: placeholder milestones added to the hero (not the timeline section) so there are more
- * than five and the rotation can be seen. Set to false, or delete this block, once the real milestones are in.
- */
-const DEMO_MILESTONES = true;
-const DEMO_YEARS = [2008, 2011, 2018, 2020, 2022];
-function demoMilestones(locale: string, real: TimelineItem[]): TimelineItem[] {
-  const taken = new Set(real.map((m) => m.year));
-  return DEMO_YEARS.filter((y) => !taken.has(y)).map((year, i) => ({
-    year,
-    title: locale === "ar" ? `حدث تجريبي ${i + 1}` : `Demo milestone ${i + 1}`,
-    description: "",
-    inHero: true,
-  }));
-}
 
 /** One card swaps every ROTATE_MS once there are more milestones than slots */
 const ROTATE_MS = 5000;
@@ -168,12 +151,8 @@ function DesktopTiles({ items }: { items: TimelineItem[] }) {
  * (`stage` must be the box of the rendered cover image, see CubesHero).
  */
 export function HeroTiles({ milestones, stage = false }: { milestones: TimelineItem[]; stage?: boolean }) {
-  const locale = useLocale();
-  const items = useMemo(
-    () =>
-      [...milestones, ...(DEMO_MILESTONES ? demoMilestones(locale, milestones) : [])].sort((a, b) => a.year - b.year),
-    [milestones, locale],
-  );
+  // Exactly the Timeline rows marked "Hero tile" in the dashboard, in the dashboard's order
+  const items = milestones;
 
   // remount (restart the rotation) when the data changes: admin edits, locale switch
   if (stage) return <DesktopTiles key={items.map((m) => `${m.year}:${m.title}`).join("|")} items={items} />;

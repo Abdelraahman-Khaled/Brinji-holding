@@ -13,15 +13,26 @@ import { param } from "@/lib/params";
 import { buildMetadata } from "@/lib/seo";
 import { ROUTES } from "@/lib/site";
 
+/**
+ * Fixed SEO (not edited in the dashboard): search results are kept out of Google. They only repeat
+ * news and jobs that have their own pages, every query makes a new URL, and the query text is shown on
+ * the page, so indexing them would add duplicates and could put spam text on the site's name.
+ */
+const SEARCH_SEO = {
+  title: { en: "Search", ar: "بحث" },
+  description: {
+    en: "Search news and open positions across BRINJI Holding and its companies.",
+    ar: "ابحث في الأخبار والوظائف الشاغرة لدى برنجي القابضة وشركاتها.",
+  },
+} as const;
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale();
-  const copy = await getPageCopy(locale);
-  const meta = await getTranslations("meta");
   return buildMetadata({
     locale,
     path: ROUTES.search,
-    title: copy.search.heroTitle,
-    description: meta("defaultDescription"),
+    title: SEARCH_SEO.title[locale],
+    description: SEARCH_SEO.description[locale],
     noIndex: true,
   });
 }
@@ -94,7 +105,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/[locale]/
   const [copy, images] = await Promise.all([getPageCopy(locale), getPageImages(locale)]);
   return (
     <>
-      <PageHero image={images["news.heroImage"]} title={copy.search.heroTitle} />
+      <PageHero image={images["search.heroImage"]} title={copy.search.heroTitle} />
       <main id="content" className="container-site py-20 lg:py-28">
         <Suspense fallback={<div className="mx-auto h-12 max-w-[34.5rem] border-2 border-teal-dark" />}>
           <SearchBox locale={locale} searchParams={searchParams} />

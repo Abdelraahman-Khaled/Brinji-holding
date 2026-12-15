@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   MapPin,
   PanelsTopLeft,
+  SearchCode,
   Settings,
   Users,
   type LucideIcon,
@@ -55,6 +56,7 @@ export const ADMIN_NAV: { title: string; items: AdminNavItem[] }[] = [
     title: "Inbox & settings",
     items: [
       { href: "/admin/messages", label: "Messages", icon: Inbox },
+      { href: "/admin/seo", label: "SEO & Tracking", icon: SearchCode },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },

@@ -31,7 +31,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
     formState: { errors, isSubmitting },
   } = useForm<ApplicationInput>({
     resolver: zodResolver(applicationSchema),
-    defaultValues: { jobId, fullName: "", email: "", phone: "", message: "", website: "" },
+    defaultValues: { jobId, fullName: "", email: "", phone: "", message: "", hpField: "" },
     mode: "onTouched",
   });
 
@@ -96,7 +96,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
 
       <input type="hidden" {...register("jobId")} />
       <div aria-hidden className="absolute -start-[9999px] h-0 w-0 overflow-hidden">
-        <input type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+        <input type="text" tabIndex={-1} autoComplete="off" data-1p-ignore data-lpignore="true" {...register("hpField")} />
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
