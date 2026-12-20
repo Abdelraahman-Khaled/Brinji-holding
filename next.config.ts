@@ -9,9 +9,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // Job applications post a CV (max 5 MB) through a Server Action
     serverActions: { bodySizeLimit: "6mb" },
-    // Pages read the database at request time (see src/lib/data.ts), so by default every click went back to
-    // the server and re-showed the loading skeleton. Keep visited pages in the browser's router cache for
-    // 5 minutes: going back to a page is instant. A full reload always shows the latest content.
+    // Pages are static, but the filtered lists (careers, news, partners, search) and the job / news pages
+    // before their first build are not: keep what the visitor already opened in the browser's router cache
+    // for 5 minutes, so going back is instant. A full reload always shows the latest content.
     staleTimes: { dynamic: 300 },
   },
   partialPrefetching: true,

@@ -41,7 +41,7 @@ export async function NewsCard({ post, locale }: { post: PostSummary; locale: Lo
         </div>
 
         <h3 className="mt-3 line-clamp-3 text-[1.35rem] font-bold leading-[1.3] text-teal-dark lg:mt-d-12 lg:text-25 lg:leading-[1.3]">
-          <Link href={href} className="after:absolute after:inset-0 focus:outline-none">
+          <Link href={href} prefetch className="after:absolute after:inset-0 focus:outline-none">
             {post.title}
           </Link>
         </h3>

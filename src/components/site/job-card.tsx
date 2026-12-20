@@ -19,7 +19,8 @@ export async function JobCard({ job, locale }: { job: JobSummary; locale: Locale
       </p>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-1 lg:mt-0 lg:block">
         <h3 className="text-25 leading-tight md:text-34 lg:absolute lg:start-d-35 lg:top-d-64 lg:text-44 lg:leading-d-44">
-          <Link href={`${ROUTES.careers}/${job.slug}`} className="after:absolute after:inset-0">
+          {/* prefetch: the job page is generated in the background before the click, so it opens at once */}
+          <Link href={`${ROUTES.careers}/${job.slug}`} prefetch className="after:absolute after:inset-0">
             {job.title}
           </Link>
         </h3>

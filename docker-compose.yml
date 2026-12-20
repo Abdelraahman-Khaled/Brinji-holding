@@ -1,7 +1,10 @@
 # Brinji Holding: Next.js + PostgreSQL
 #
 #   Local development (database only):  docker compose up -d db   →  npm run dev
-#   Full stack (VPS / production):      docker compose up -d --build
+#   Full stack (VPS / production):      sh deploy/deploy.sh
+#
+# The app build reads the database (pages are prerendered with their content), so the db has to be
+# running first: deploy/deploy.sh starts it, builds, then (re)starts the app.
 #
 # Both services read variables from .env (see .env.example).
 
@@ -25,6 +28,7 @@ services:
       retries: 10
 
   app:
+    # Built by deploy/deploy.sh (`docker build` with the database reachable), not by `--build`
     build:
       context: .
     image: brinji-web:latest

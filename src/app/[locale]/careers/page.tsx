@@ -33,9 +33,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type SP = PageProps<"/[locale]/careers">["searchParams"];
+type Query = Awaited<SP>;
 
-async function SearchForm({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
-  const sp = await searchParams;
+/* The fallback is the unfiltered view built from cached data, so it is part of the static page and the
+   prefetch: the section shows at once, and a filtered URL swaps in its own results while the page streams. */
+
+async function SearchForm({ locale, sp }: { locale: Locale; sp: Query }) {
   const [cities, departments] = await Promise.all([getJobCities(locale), getDepartments(locale)]);
   return (
     <JobSearch
@@ -47,8 +50,11 @@ async function SearchForm({ locale, searchParams }: { locale: Locale; searchPara
   );
 }
 
-async function JobList({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
-  const sp = await searchParams;
+async function SearchFormFor({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
+  return <SearchForm locale={locale} sp={await searchParams} />;
+}
+
+async function JobList({ locale, sp }: { locale: Locale; sp: Query }) {
   const filters = { q: param(sp, "q"), city: param(sp, "city"), department: param(sp, "department") };
   const filtered = Boolean(filters.q || filters.city || filters.department);
   const showAll = filtered || param(sp, "all") === "1";
@@ -89,6 +95,10 @@ async function JobList({ locale, searchParams }: { locale: Locale; searchParams:
   );
 }
 
+async function JobListFor({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
+  return <JobList locale={locale} sp={await searchParams} />;
+}
+
 export default async function CareersPage({ searchParams }: PageProps<"/[locale]/careers">) {
   const locale = await getCurrentLocale();
   const [copy, images, t, departments] = await Promise.all([
@@ -105,8 +115,8 @@ export default async function CareersPage({ searchParams }: PageProps<"/[locale]
       <main id="content">
         {/* XD (design px): form 180px below the nav · heading 185 below the form · Latest Jobs rule at 2168 · cards 138 into the band, 43 apart · button 80 below, 78 above the band end · departments 127 below the band, 183 above the footer */}
         <section className="container-site pt-20 lg:pt-d-180">
-          <Suspense fallback={<div className="mx-auto h-28 max-w-[34.5rem]" aria-busy="true" />}>
-            <SearchForm locale={locale} searchParams={searchParams} />
+          <Suspense fallback={<SearchForm locale={locale} sp={{}} />}>
+            <SearchFormFor locale={locale} searchParams={searchParams} />
           </Suspense>
         </section>
 
@@ -123,8 +133,8 @@ export default async function CareersPage({ searchParams }: PageProps<"/[locale]
           </TitleOnLine>
           <div className="bg-gray-light py-14 lg:mt-[calc(var(--u)*-2)] lg:pt-d-138 lg:pb-d-78">
             <div className="container-site max-w-[42rem] lg:w-d-882 lg:max-w-none lg:px-0">
-              <Suspense fallback={<div className="h-80" aria-busy="true" />}>
-                <JobList locale={locale} searchParams={searchParams} />
+              <Suspense fallback={<JobList locale={locale} sp={{}} />}>
+                <JobListFor locale={locale} searchParams={searchParams} />
               </Suspense>
             </div>
           </div>

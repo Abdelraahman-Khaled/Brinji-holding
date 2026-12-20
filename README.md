@@ -110,7 +110,7 @@ All variables live in `.env` (template: `.env.example`).
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | yes | Database credentials (used by the `db` container) |
 | `DB_PORT` | no | Host port of PostgreSQL, bound to `127.0.0.1` (default 5432) |
 | `DATABASE_URL` | yes (local) | Connection string for `npm run dev`, migrations and the seed on the host. In Docker it is set automatically to the `db` service |
-| `SITE_URL` | yes | Public origin without trailing slash, e.g. `https://brinji.com`: canonical URLs, hreflang, sitemap, Open Graph. Read at runtime |
+| `SITE_URL` | yes | Public origin without trailing slash, e.g. `https://brinji.com`: canonical URLs, hreflang, sitemap, Open Graph. Written into the static pages at build time (redeploy after changing it), or override it in the dashboard (SEO & Tracking → SiteUrl) |
 | `APP_PORT` | no | Host port of the app container (default 3000); Nginx proxies to it |
 | `AUTH_SECRET` | yes | Secret used to sign sessions |
 | `AUTH_TRUST_HOST` | yes | `true` behind Nginx / in Docker |
@@ -183,7 +183,7 @@ and read it with `getPageImages()`.
 - `generateMetadata` on every page: title, description, canonical, `alternates.languages`
   (hreflang `en`, `ar`, `x-default`), Open Graph and Twitter cards.
 - Per-post and per-job SEO title/description/image from the dashboard; site-wide defaults in *Settings*.
-- `/sitemap.xml` (request-time, from the database) lists every page, company, published post
+- `/sitemap.xml` (from the database, refreshed hourly and on every edit) lists every page, company, published post
   and open job in both languages with hreflang alternates. `/robots.txt` blocks `/admin`, `/api`
   and search pages.
 - JSON-LD: `Organization` (all pages), `NewsArticle` (posts), `JobPosting` (open jobs).
@@ -191,16 +191,23 @@ and read it with `getPageImages()`.
 
 ## 8. Running with Docker
 
-The image is a multi-stage build of the Next.js **standalone** output. The database is **not**
-needed at build time; pages read it at request time.
+The image is a multi-stage build of the Next.js **standalone** output. Public pages are
+**prerendered as static HTML with their content**, so the router prefetches them whole and clicks
+open instantly. That means the build reads the database, so always deploy with the script:
 
 ```bash
-docker compose up -d --build      # builds the image, starts db + app
-docker compose logs -f app        # migrations, seed and server logs
+sh deploy/deploy.sh               # db up → build (migrate, seed, next build) → swap the app container
+docker compose logs -f app        # server logs
 ```
 
-On start the container runs `prisma migrate deploy`, then the seed if `SEED_ON_START=true`
-(it never overwrites existing content), then `node server.js`.
+The build runs `prisma migrate deploy`, then the seed if `SEED_ON_START=true` (it only fills
+empty tables), then `next build`. It reaches the db on `127.0.0.1:DB_PORT` (host network) and gets
+the connection string as a BuildKit secret, so the password is not stored in the image. `SITE_URL`
+is passed in too, because it is written into the static pages (canonical, hreflang, Open Graph).
+Edits made in the dashboard regenerate the affected pages on the next request; no rebuild needed.
+
+On start the container runs the migrations and the seed again (both no-ops by then), then
+`node server.js`.
 
 | Volume | Contents |
 |---|---|
@@ -210,8 +217,10 @@ On start the container runs `prisma migrate deploy`, then the seed if `SEED_ON_S
 Both ports are bound to `127.0.0.1` only; put Nginx (or another reverse proxy) in front.
 Health check: `GET /api/health` → `{"status":"ok"}`.
 
-> If `docker compose build` asks for extra privileges ("pass --allow=fs.read…"), build with
-> `docker build -t brinji-web:latest .` and then run `docker compose up -d --no-build`.
+> `docker compose up -d --build` does not work any more: it would build before the db is running
+> and without the database secret. On Docker Desktop (Windows / macOS) the host network is the
+> Docker VM, so set `BUILD_DATABASE_URL=postgresql://USER:PASSWORD@host.docker.internal:DB_PORT/DB?schema=public`
+> in `.env` before running the script.
 
 ## 9. Deploying to a Hostinger VPS
 
@@ -277,7 +286,7 @@ SEED_ON_START=true
 ### 9.4 Start the stack
 
 ```bash
-docker compose up -d --build
+sh deploy/deploy.sh
 docker compose ps                 # app should become "healthy"
 curl -s http://127.0.0.1:3000/api/health
 ```
@@ -334,7 +343,7 @@ docker run --rm -v brinji_uploads:/data -v /opt/brinji-backups:/backup alpine:3 
 ```bash
 cd /opt/brinji
 git pull
-docker compose up -d --build      # new migrations run automatically on start
+sh deploy/deploy.sh               # migrations run during the build
 docker image prune -f
 ```
 
@@ -356,7 +365,7 @@ docker image prune -f
 | App container restarts, logs show a migration error | Check `POSTGRES_*` in `.env` and that `db` is healthy (`docker compose ps`) |
 | Login works on `localhost` but not on the domain | `AUTH_TRUST_HOST=true`, and Nginx must forward `Host` / `X-Forwarded-Proto` (included in `deploy/nginx/brinji.conf`) |
 | Upload fails with 413 | Raise `client_max_body_size` in Nginx (uploads are limited to 15 MB, CVs to 5 MB by the app) |
-| Canonical / sitemap URLs show `localhost` | Set `SITE_URL` in `.env`, then `docker compose up -d` |
+| Canonical / sitemap URLs show `localhost` | Set `SITE_URL` in `.env`, then `sh deploy/deploy.sh` (or set SiteUrl in SEO & Tracking) |
 | Port 3000 or 5432 already in use on the host | Change `APP_PORT` / `DB_PORT` in `.env` (and the `upstream` port in the Nginx config) |
 | Rebuilding images locally needs network access | Docker downloads `node:22-alpine` and npm packages during the build; retry if the registry is unreachable |
 

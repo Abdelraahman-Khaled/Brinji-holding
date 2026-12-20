@@ -19,10 +19,21 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# The database is NOT needed at build time: every page reads it at request time.
-RUN npx prisma generate \
- && npm run build \
- && npm run build:seed
+# Public pages are prerendered as static HTML with their content, so the build reads the database
+# (and the site address, which is written into canonical / Open Graph URLs). Build with
+# `deploy/deploy.sh`: it starts the db first and passes DATABASE_URL as a BuildKit secret, so the
+# password never lands in an image layer. Migrations run here, before the pages are rendered; the
+# seed too when SEED_ON_START=true (it only fills empty tables), so a first deploy is not built empty.
+ARG SITE_URL
+ARG SEED_ON_START=false
+ENV SITE_URL=${SITE_URL}
+RUN --mount=type=secret,id=database_url,required=true \
+    export DATABASE_URL="$(cat /run/secrets/database_url)" \
+ && npx prisma generate \
+ && npm run build:seed \
+ && npx prisma migrate deploy \
+ && if [ "$SEED_ON_START" = "true" ]; then node dist/seed.mjs; fi \
+ && npm run build
 
 # ---------------------------------------------------------- prisma-cli ------
 # Prisma CLI (+ schema engine) for `prisma migrate deploy` at container start.

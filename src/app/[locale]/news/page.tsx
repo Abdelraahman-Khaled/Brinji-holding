@@ -27,14 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-async function NewsResults({
-  locale,
-  searchParams,
-}: {
-  locale: Locale;
-  searchParams: PageProps<"/[locale]/news">["searchParams"];
-}) {
-  const sp = await searchParams;
+type SP = PageProps<"/[locale]/news">["searchParams"];
+
+/* The fallback is the unfiltered view built from cached data, so it is part of the static page and the
+   prefetch: the section shows at once, and a filtered URL swaps in its own results while the page streams. */
+async function NewsResultsFor({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
+  return <NewsResults locale={locale} sp={await searchParams} />;
+}
+
+async function NewsResults({ locale, sp }: { locale: Locale; sp: Awaited<SP> }) {
   const current = { country: param(sp, "country", 20), company: param(sp, "company", 40) };
   const [result, companyFilters, countriesT, common] = await Promise.all([
     getPosts(locale, { ...current, page: pageParam(sp), perPage: 9 }),
@@ -83,8 +84,8 @@ export default async function NewsPage({ searchParams }: PageProps<"/[locale]/ne
         <Reveal>
           <p className="mx-auto mb-14 max-w-2xl text-center text-14 leading-relaxed text-gray-mid md:text-18 lg:mb-d-100 lg:max-w-d-605 lg:text-25 lg:leading-d-30">{copy.news.intro}</p>
         </Reveal>
-        <Suspense fallback={<div className="h-[60rem]" aria-busy="true" />}>
-          <NewsResults locale={locale} searchParams={searchParams} />
+        <Suspense fallback={<NewsResults locale={locale} sp={{}} />}>
+          <NewsResultsFor locale={locale} searchParams={searchParams} />
         </Suspense>
       </main>
     </>

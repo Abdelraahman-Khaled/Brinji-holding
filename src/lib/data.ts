@@ -1,15 +1,13 @@
 /**
  * Public data access (Server Components only).
  *
- * Every exported getter first calls `connection()` so pages render at request time
- * (the database is not reachable during `next build` in Docker), then reads through a
- * `'use cache'` function tagged per model. Admin Server Actions expire those tags with
- * `updateTag()`, so edits show up on the next request while normal traffic is served
- * from memory.
+ * Every exported getter reads through a `'use cache'` function tagged per model, so pages are
+ * prerendered as static HTML at `next build` (the build needs the database: see the Dockerfile)
+ * and the router can prefetch them whole. Admin Server Actions expire those tags with
+ * `updateTag()`, which regenerates the affected pages on the next request.
  */
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { connection } from "next/server";
 import type { Locale } from "@/i18n/routing";
 import { prisma } from "@/lib/prisma";
 import { TAGS } from "@/lib/cache-tags";
@@ -237,7 +235,6 @@ async function cachedSettings(): Promise<SiteSettings> {
 }
 
 export async function getSettings(): Promise<SiteSettings> {
-  await connection();
   return cachedSettings();
 }
 
@@ -276,7 +273,6 @@ export interface PageSeo {
 }
 
 export async function getPageSeo(locale: Locale, id: SeoPageId): Promise<PageSeo> {
-  await connection();
   const { pages, media } = await cachedPageSeo();
   const saved = pages[id];
   const def: SeoPageDef = SEO_PAGES.find((p) => p.id === id)!;
@@ -321,7 +317,6 @@ async function cachedBlocks(locale: Locale) {
 }
 
 export async function getPageCopy(locale: Locale) {
-  await connection();
   const rows = await cachedBlocks(locale);
   const overrides = new Map<string, string>();
   const known = new Set(TEXT_BLOCKS.map((b) => b.key));
@@ -330,7 +325,6 @@ export async function getPageCopy(locale: Locale) {
 }
 
 export async function getLegalPage(locale: Locale, key: LegalPageKey) {
-  await connection();
   const rows = await cachedBlocks(locale);
   const overrides = new Map<string, string>();
   for (const r of rows) if (r.key.startsWith(`legal.${key}.`) && r.value.trim() !== "") overrides.set(r.key, r.value);
@@ -340,7 +334,6 @@ export async function getLegalPage(locale: Locale, key: LegalPageKey) {
 
 /** Page images: AR falls back to the EN image, which falls back to the static default. */
 export async function getPageImages(locale: Locale): Promise<Record<ImageBlockKey, SiteImage>> {
-  await connection();
   const [own, en] = await Promise.all([cachedBlocks(locale), locale === "en" ? null : cachedBlocks("en")]);
   const find = (rows: Awaited<ReturnType<typeof cachedBlocks>> | null, key: string) =>
     rows?.find((r) => r.key === key && r.media)?.media ?? null;
@@ -383,7 +376,6 @@ async function cachedCompanies(locale: Locale): Promise<Company[]> {
 }
 
 export async function getCompanies(locale: Locale): Promise<Company[]> {
-  await connection();
   return cachedCompanies(locale);
 }
 
@@ -460,7 +452,6 @@ async function cachedPartners(locale: Locale, country: Country | undefined, comp
 }
 
 export async function getPartners(locale: Locale, filters: { country?: string; company?: string } = {}): Promise<Partner[]> {
-  await connection();
   const ids = await companyIdsForFilter(locale, filters.company);
   if (ids && ids.length === 0) return [];
   return cachedPartners(locale, asCountry(filters.country), ids);
@@ -484,7 +475,6 @@ async function cachedTimeline(locale: Locale): Promise<TimelineItem[]> {
 }
 
 export async function getTimeline(locale: Locale) {
-  await connection();
   return cachedTimeline(locale);
 }
 
@@ -500,7 +490,6 @@ async function cachedOffices(locale: Locale): Promise<Office[]> {
 }
 
 export async function getOffices(locale: Locale) {
-  await connection();
   return cachedOffices(locale);
 }
 
@@ -513,7 +502,6 @@ async function cachedDepartments(locale: Locale): Promise<Department[]> {
 }
 
 export async function getDepartments(locale: Locale) {
-  await connection();
   return cachedDepartments(locale);
 }
 
@@ -578,7 +566,6 @@ export async function getPosts(
   locale: Locale,
   opts: { country?: string; company?: string; companySlug?: string; page?: number; perPage?: number } = {},
 ) {
-  await connection();
   let ids = await companyIdsForFilter(locale, opts.company);
   if (opts.companySlug) {
     const company = (await getCompanies(locale)).find((c) => c.slug === opts.companySlug);
@@ -612,7 +599,6 @@ async function cachedPostBySlug(locale: Locale, slug: string): Promise<Post | nu
 }
 
 export async function getPostBySlug(locale: Locale, slug: string): Promise<Post | null> {
-  await connection();
   return cachedPostBySlug(locale, safeDecode(slug));
 }
 
@@ -699,7 +685,6 @@ export async function getJobs(
   locale: Locale,
   opts: { q?: string; city?: string; department?: string; limit?: number; page?: number; perPage?: number } = {},
 ) {
-  await connection();
   const q = (opts.q ?? "").trim().slice(0, 100);
   const perPage = opts.perPage ?? opts.limit ?? null;
   const page = Math.max(1, opts.page ?? 1);
@@ -721,7 +706,6 @@ async function cachedJobCities(locale: Locale) {
 }
 
 export async function getJobCities(locale: Locale): Promise<string[]> {
-  await connection();
   return cachedJobCities(locale);
 }
 
@@ -749,7 +733,6 @@ async function cachedJobBySlug(locale: Locale, slug: string): Promise<Job | null
 }
 
 export async function getJobBySlug(locale: Locale, slug: string): Promise<Job | null> {
-  await connection();
   return cachedJobBySlug(locale, safeDecode(slug));
 }
 
@@ -781,7 +764,6 @@ async function cachedSitemapEntries() {
 }
 
 export async function getSitemapEntries() {
-  await connection();
   return cachedSitemapEntries();
 }
 
@@ -814,7 +796,6 @@ async function cachedSearchPosts(locale: Locale, q: string) {
 }
 
 export async function searchSite(locale: Locale, query: string) {
-  await connection();
   const q = query.trim();
   if (q.length < 2) return { posts: [] as PostSummary[], jobs: [] as JobSummary[] };
   const [posts, { items }] = await Promise.all([cachedSearchPosts(locale, q.slice(0, 100)), getJobs(locale, { q, limit: 24 })]);

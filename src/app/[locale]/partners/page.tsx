@@ -27,14 +27,15 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-async function PartnerList({
-  locale,
-  searchParams,
-}: {
-  locale: Locale;
-  searchParams: PageProps<"/[locale]/partners">["searchParams"];
-}) {
-  const sp = await searchParams;
+type SP = PageProps<"/[locale]/partners">["searchParams"];
+
+/* The fallback is the unfiltered view built from cached data, so it is part of the static page and the
+   prefetch: the section shows at once, and a filtered URL swaps in its own results while the page streams. */
+async function PartnerListFor({ locale, searchParams }: { locale: Locale; searchParams: SP }) {
+  return <PartnerList locale={locale} sp={await searchParams} />;
+}
+
+async function PartnerList({ locale, sp }: { locale: Locale; sp: Awaited<SP> }) {
   const current = { country: param(sp, "country", 20), company: param(sp, "company", 40) };
   const [partners, companyFilters, countriesT, common] = await Promise.all([
     getPartners(locale, current),
@@ -76,8 +77,8 @@ export default async function PartnersPage({ searchParams }: PageProps<"/[locale
           <Reveal>
             <p className="mx-auto mb-14 max-w-3xl text-center text-14 leading-relaxed md:text-18 lg:mb-d-82 lg:max-w-d-845 lg:leading-d-22">{copy.partners.intro}</p>
           </Reveal>
-          <Suspense fallback={<div className="h-96" aria-busy="true" />}>
-            <PartnerList locale={locale} searchParams={searchParams} />
+          <Suspense fallback={<PartnerList locale={locale} sp={{}} />}>
+            <PartnerListFor locale={locale} searchParams={searchParams} />
           </Suspense>
         </section>
         <ContactForm defaultTopic="partnership" page="partners" />
