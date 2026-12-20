@@ -23,7 +23,7 @@ async function HeroLogo() {
     >
       {/* fully visible from the first paint (it is the hero's main image); only the scale/slide animates */}
       <FadeIn scale={0.97} y={10} fromOpacity={1}>
-        <Img src="brand/brinji-logo" alt={t("siteName")} loading="eager" fetchPriority="high" sizes="(min-width: 1024px) 33vw, 72vw" className="h-auto w-full" />
+        <Img src="brand/brinji-logo" alt={t("siteName")} loading="eager" sizes="(min-width: 1024px) 33vw, 72vw" className="h-auto w-full" />
       </FadeIn>
     </Link>
   );
@@ -143,13 +143,15 @@ export async function CubesHero({ milestones, image = "hero/cubes" }: { mileston
         {/* XD: #033934 base · cube field (1920×1080 from the top, at CUBES_OPACITY) · left gradient */}
         <div aria-hidden className="absolute inset-0 -z-10 bg-teal-darker">
           <div className="absolute inset-0 lg:bottom-auto lg:h-[115.26%]" style={isCubes ? { opacity: CUBES_OPACITY } : undefined}>
-            {/* the default cube field is encoded lossless at full colour (scripts/optimize-images.ts):
-                served as-is, since next/image's lossy re-encode smears its soft gradients and cube edges */}
+            {/* the default cube field is pre-encoded at full colour (scripts/optimize-images.ts, WebP q90, 40 KB):
+                served as-is, since next/image's re-encode at other widths smears its soft gradients and cube edges.
+                It is the largest element of this hero, so it loads first (fetchPriority high, the logo is small) */}
             <Img
               src={image}
               alt=""
               fill
               loading="eager"
+              fetchPriority="high"
               sizes="100vw"
               unoptimized={isCubes}
               className="object-cover lg:object-top rtl:-scale-x-100"
@@ -214,7 +216,7 @@ export async function PageHero({
               ["--edge" as string]: edgeMask(35),
             }}
           >
-            <Img src={image} alt="" fill loading="eager" sizes="100vw" className="object-cover object-center" />
+            <Img src={image} alt="" fill loading="eager" fetchPriority="high" sizes="100vw" className="object-cover object-center" />
           </div>
           {art.multiply ? <div className="absolute inset-0 bg-teal-darker mix-blend-multiply" /> : null}
           {art.gradient ? <HeroGradient kind={art.gradient} /> : null}

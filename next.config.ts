@@ -17,6 +17,19 @@ const nextConfig: NextConfig = {
     // resized file (the size saving comes from the width, not from the quality).
     formats: ["image/webp"],
     qualities: [90],
+    // Optimized copies are kept 30 days. Uploads have UUID names and a rebuild starts with an empty cache,
+    // so a long TTL never serves a stale image.
+    minimumCacheTTL: 2592000,
+  },
+  async headers() {
+    return [
+      {
+        // Design images from `npm run images`. Not immutable: re-running the script rewrites files under the
+        // same names, so browsers keep them 7 days and refresh in the background for 30 more.
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+      },
+    ];
   },
   turbopack: {
     rules: {

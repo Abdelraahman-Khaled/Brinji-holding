@@ -26,6 +26,12 @@ export interface ImageSource {
    * (CUBES_OPACITY in src/components/site/hero.tsx), so it can be tuned without re-exporting.
    */
   opaque?: boolean;
+  /**
+   * Encode lossy WebP at this quality instead of the default for the kind. For the cube field: shown at
+   * 35% opacity over dark teal, q90 differs from lossless by ~0.1/255 on screen but is 26 KB instead of 478 KB
+   * (it is the largest element of the Home and Our Businesses heroes, so its size sets their load time).
+   */
+  quality?: number;
 }
 
 export const imageMap = {
@@ -35,7 +41,7 @@ export const imageMap = {
 
   // Hero backgrounds
   // translucent overlay in the XD (35%): stored at full colour, the opacity is applied in the hero
-  "hero/cubes": { source: "BG1.png", kind: "logo", opaque: true },
+  "hero/cubes": { source: "BG1.png", kind: "logo", opaque: true, quality: 90 },
   // Hero photos: the XD originals scaled to their artboard rectangle and cropped to the visible hero area
   // (placement + colour layers live in src/components/site/hero.tsx → HERO_ART)
   "hero/holding": { source: "hero-holding-xd.jpg", kind: "photo" },

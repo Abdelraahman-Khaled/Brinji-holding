@@ -40,7 +40,9 @@ async function convert(key: string, def: ImageSource) {
 
   // Masters are visually lossless, so they look as they do in the XD. The size saving comes from
   // next/image resizing them per screen width (WebP q90), not from lowering the quality here.
-  pipeline = def.opaque
+  pipeline = def.quality
+    ? pipeline.webp({ quality: def.quality, smartSubsample: true, effort: 6 })
+    : def.opaque
     ? pipeline.webp({ lossless: true, effort: 6 })
     : def.kind === "photo"
       ? pipeline.webp({ quality: 92, alphaQuality: 100, smartSubsample: true, effort: 6 })
