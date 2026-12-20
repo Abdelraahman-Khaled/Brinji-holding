@@ -12,6 +12,7 @@ import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { IMAGE_BLOCKS, TEXT_BLOCKS } from "@/content/blocks";
 import { CAROUSEL_KEY } from "@/content/carousel";
 import { loadPageSeo, loadSiteMeta, SETTINGS_KEY } from "@/lib/data";
+import { mediaUsage } from "@/server/media-usage";
 import { META_FIELDS, SITE_META_KEY } from "@/lib/site-meta";
 import { PAGE_SEO_KEY, SEO_PAGES } from "@/content/page-seo";
 import {
@@ -165,20 +166,12 @@ export async function updateMediaAlt(id: string, input: MediaAltInput): Promise<
 
 export async function deleteMedia(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const media = await prisma.media.findUnique({
-    where: { id },
-    include: { _count: { select: { companyLogos: true, partnerLogos: true, postCovers: true, postOgImages: true, contentBlocks: true } } },
-  });
+  const media = await prisma.media.findUnique({ where: { id }, select: { path: true } });
   if (!media) return { ok: false, error: "This image no longer exists." };
-  const uses = Object.values(media._count).reduce((a, b) => a + b, 0);
-  const settings = await prisma.siteSetting.findUnique({ where: { key: SETTINGS_KEY } });
-  const ogPaths = Object.values((await loadSiteMeta()).defaultOgImage);
-  const pageOgIds = Object.values(await loadPageSeo()).map((p) => p.ogImageId);
-  const usedBySettings =
-    (settings?.value as { ogImageId?: string } | null)?.ogImageId === id || ogPaths.includes(media.path) || pageOgIds.includes(id);
-  const usedInRichText = await prisma.postTranslation.count({ where: { contentHtml: { contains: media.path } } });
-  if (uses > 0 || usedBySettings || usedInRichText > 0) {
-    return { ok: false, error: "This image is still in use. Replace it where it is used, then delete it." };
+  const uses = (await mediaUsage([id])).get(id) ?? [];
+  if (uses.length) {
+    const list = uses.slice(0, 3).join(" · ") + (uses.length > 3 ? ` · +${uses.length - 3} more` : "");
+    return { ok: false, error: `Still in use (${list}). Replace it there first, then delete it.` };
   }
   await prisma.media.delete({ where: { id } });
   await deleteUploadedFile(media.path);

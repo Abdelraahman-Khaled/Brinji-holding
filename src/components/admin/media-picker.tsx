@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { ImagePlus, Loader2, Search, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ImagePlus, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { UPLOAD_ACCEPT } from "@/lib/validations/content";
 import { formatBytes } from "@/lib/format";
+import { updateMediaAlt } from "@/server/actions/site";
 
 export interface MediaItem {
   id: string;
@@ -22,6 +23,69 @@ export interface MediaItem {
 }
 
 export { formatBytes };
+
+export type AltText = { altEn: string; altAr: string };
+
+/**
+ * English + Arabic alt text of one image, saved straight to the media library (not with the
+ * surrounding form). It belongs to the image, so it is used everywhere the image appears.
+ */
+export function AltTextEditor({ item, onSaved, className }: { item: MediaItem; onSaved?: (alt: AltText) => void; className?: string }) {
+  const [saved, setSaved] = useState<AltText>({ altEn: item.altEn ?? "", altAr: item.altAr ?? "" });
+  const [alt, setAlt] = useState<AltText>(saved);
+  const [pending, start] = useTransition();
+  const dirty = alt.altEn.trim() !== saved.altEn.trim() || alt.altAr.trim() !== saved.altAr.trim();
+  const missing = !saved.altEn.trim() && !saved.altAr.trim();
+
+  const save = () =>
+    start(async () => {
+      const res = await updateMediaAlt(item.id, alt);
+      if (!res.ok) return void toast.error(res.error);
+      const next = { altEn: alt.altEn.trim(), altAr: alt.altAr.trim() };
+      setSaved(next);
+      setAlt(next);
+      onSaved?.(next);
+      toast.success("Alt text saved.");
+    });
+  // Inside a dashboard form: Enter saves the alt text instead of submitting the form
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (dirty && !pending) save();
+  };
+
+  return (
+    <div className={cn("space-y-2 border border-black/10 bg-white p-3", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.75rem] font-semibold text-teal-dark">Alt text</p>
+        {missing ? <span className="bg-amber-100 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-amber-800">Missing</span> : null}
+      </div>
+      <p className="text-[0.6875rem] leading-snug text-gray-text">Describes the image for screen readers and Google. Used everywhere this image appears.</p>
+      <Input
+        aria-label="Alt text in English"
+        placeholder="English: e.g. Brinji team at the Adra factory"
+        value={alt.altEn}
+        maxLength={200}
+        onChange={(e) => setAlt((a) => ({ ...a, altEn: e.target.value }))}
+        onKeyDown={onKeyDown}
+        className="h-8 bg-white text-[0.8125rem]"
+      />
+      <Input
+        aria-label="Alt text in Arabic"
+        dir="rtl"
+        placeholder="بالعربي: مثال فريق برينجي في مصنع عدرا"
+        value={alt.altAr}
+        maxLength={200}
+        onChange={(e) => setAlt((a) => ({ ...a, altAr: e.target.value }))}
+        onKeyDown={onKeyDown}
+        className="h-8 bg-white text-[0.8125rem]"
+      />
+      <Button type="button" size="sm" variant={dirty ? "default" : "outline"} disabled={!dirty || pending} onClick={save}>
+        {pending ? <Loader2 className="animate-spin" /> : dirty ? null : <Check />} {dirty ? "Save alt text" : "Saved"}
+      </Button>
+    </div>
+  );
+}
 
 /** Upload one file to the server-side sharp pipeline. */
 export async function uploadImage(file: File): Promise<MediaItem> {
@@ -195,6 +259,7 @@ export function MediaPicker({
         ) : null}
         {current ? <span className="ms-auto self-center text-[0.75rem] text-gray-text">{current.width}×{current.height}</span> : null}
       </div>
+      {current ? <AltTextEditor key={current.id} item={current} onSaved={(alt) => setSelected({ ...current, ...alt })} /> : null}
       <MediaLibraryDialog
         open={open}
         onOpenChange={setOpen}

@@ -11,6 +11,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { companies, departments, jobs, offices, partners, posts, timeline } from "../src/content/data";
 import { images, type ImageName } from "../src/content/images.generated";
+import { IMAGE_ALTS } from "../src/content/image-alts";
+import { IMAGE_BLOCKS } from "../src/content/blocks";
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 const LOCALES = ["en", "ar"] as const;
@@ -40,8 +42,8 @@ async function seedAdmin() {
   console.log(`✓ admin ${email} created`);
 }
 
-/** Registers a static optimized image (public/images) in the media library */
-async function media(name: ImageName, altEn = "", altAr = "") {
+/** Registers a static optimized image (public/images) in the media library, with its alt text (IMAGE_ALTS) */
+async function media(name: ImageName, altEn = IMAGE_ALTS[name]?.en ?? "", altAr = IMAGE_ALTS[name]?.ar ?? "") {
   const img = images[name];
   const file = path.join(process.cwd(), "public", img.src);
   const sizeBytes = fs.existsSync(file) ? fs.statSync(file).size : 0;
@@ -55,7 +57,7 @@ async function media(name: ImageName, altEn = "", altAr = "") {
 
 async function seedCompanies() {
   for (const c of companies) {
-    const logoId = await media(c.logo, c.name, c.name);
+    const logoId = await media(c.logo);
     const company = await prisma.company.upsert({
       where: { slug: c.slug },
       update: {},
@@ -81,7 +83,7 @@ async function seedCompanies() {
 
 async function seedPartners() {
   for (const p of partners) {
-    const logoId = await media(p.logo, p.name, p.name);
+    const logoId = await media(p.logo);
     const partner = await prisma.partner.upsert({
       where: { slug: p.slug },
       update: {},
@@ -212,8 +214,15 @@ async function seedJobs() {
   console.log(`✓ ${jobs.length} jobs`);
 }
 
+/** The design images shown by Site content, so their alt text can be edited in the media library */
+async function seedDesignImages() {
+  for (const name of new Set(IMAGE_BLOCKS.map((b) => b.defaultImage as ImageName))) await media(name);
+  console.log("✓ design images in the media library");
+}
+
 async function main() {
   await seedAdmin();
+  await seedDesignImages();
   await seedCompanies();
   await seedPartners();
   await seedTimeline();

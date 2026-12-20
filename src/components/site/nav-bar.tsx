@@ -18,6 +18,7 @@ function useIsActive() {
 /** White navigation bar under the hero; sticks to the top while scrolling. */
 export function NavBar() {
   const t = useTranslations("nav");
+  const meta = useTranslations("meta");
   const locale = useLocale() as Locale;
   const isActive = useIsActive();
   const [open, setOpen] = useState(false);
@@ -63,7 +64,7 @@ export function NavBar() {
           <SheetContent side={side} className="bg-teal-dark text-white" dir={getDirection(locale)}>
             <SheetTitle className="sr-only">{t("menu")}</SheetTitle>
             <div className="px-6 pt-10">
-              <Img src="brand/brinji-logo" alt="Brinji Holding" className="h-auto w-40" sizes="160px" />
+              <Img src="brand/brinji-logo" alt={meta("siteName")} className="h-auto w-40" sizes="160px" />
             </div>
             <ul className="mt-6 flex flex-col px-6">
               {NAV_ITEMS.map((item) => (
@@ -85,7 +86,7 @@ export function NavBar() {
           </SheetContent>
         </Sheet>
         <Link href="/" aria-label="Brinji Holding" className="block">
-          <Img src="brand/brinji-logo" alt="Brinji Holding" className="h-9 w-auto" sizes="112px" loading="eager" />
+          <Img src="brand/brinji-logo" alt={meta("siteName")} className="h-9 w-auto" sizes="112px" loading="eager" />
         </Link>
       </div>
     </nav>

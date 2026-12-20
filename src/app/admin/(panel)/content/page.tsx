@@ -60,7 +60,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
 }
 
 async function ContentTab({ initialPage }: { initialPage?: string }) {
-  const [rows, companies, carousel] = await Promise.all([
+  const [rows, companies, carousel, designMedia] = await Promise.all([
     prisma.contentBlock.findMany({
       include: { media: { select: { id: true, path: true, width: true, height: true, altEn: true, altAr: true } } },
     }),
@@ -69,7 +69,13 @@ async function ContentTab({ initialPage }: { initialPage?: string }) {
       select: { id: true, name: true, logo: { select: { path: true } }, translations: { where: { locale: "en" }, select: { activity: true } } },
     }),
     loadCarousel(),
+    // design images registered in the media library: their alt text applies while the original is shown
+    prisma.media.findMany({
+      where: { path: { in: IMAGE_BLOCKS.map((b) => images[b.defaultImage].src) } },
+      select: { id: true, path: true, width: true, height: true, altEn: true, altAr: true },
+    }),
   ]);
+  const designByPath = new Map(designMedia.map((m) => [m.path, m]));
   const carouselView: CarouselView = {
     companies: arrangeCarousel(companies, carousel).map((c) => ({
       id: c.id,
@@ -96,6 +102,7 @@ async function ContentTab({ initialPage }: { initialPage?: string }) {
       key: b.key,
       label: b.label,
       defaultSrc: images[b.defaultImage].src,
+      defaultMedia: toMediaItem(designByPath.get(images[b.defaultImage].src)),
       values: { en: find(b.key, "en")?.mediaId ?? "", ar: find(b.key, "ar")?.mediaId ?? "" },
       media: { en: toMediaItem(find(b.key, "en")?.media), ar: toMediaItem(find(b.key, "ar")?.media) },
     })),

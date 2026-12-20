@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { Controller, FormProvider, useForm, useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { LOCALE_META, isEmptyHtml, type AdminLocale } from "@/components/admin/fields";
-import { MediaLibraryDialog, type MediaItem } from "@/components/admin/media-picker";
+import { AltTextEditor, MediaLibraryDialog, type MediaItem } from "@/components/admin/media-picker";
 import RichTextEditor from "@/components/admin/rich-text-editor-client";
 import { SaveBar } from "@/components/admin/controls";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,8 @@ export interface ImageBlockView {
   key: string;
   label: string;
   defaultSrc: string;
+  /** The original design image's media-library entry, when it has one (its alt text is editable) */
+  defaultMedia: MediaItem | null;
   values: Record<AdminLocale, string>;
   media: Record<AdminLocale, MediaItem | null>;
 }
@@ -587,6 +589,13 @@ function ImageBlockField({ block, highlighted }: { block: ImageBlockView; highli
               </Button>
             ) : null}
           </div>
+          {custom ? (
+            <AltTextEditor key={custom.id} item={custom} onSaved={(alt) => setPicked({ ...custom, ...alt })} />
+          ) : block.defaultMedia ? (
+            <AltTextEditor key={block.defaultMedia.id} item={block.defaultMedia} />
+          ) : (
+            <p className="text-[0.75rem] text-gray-text">The original design image is decorative (the page title next to it says what it shows). Choose or upload an image to give it alt text.</p>
+          )}
         </div>
       </div>
       <MediaLibraryDialog

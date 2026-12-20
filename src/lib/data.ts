@@ -332,15 +332,30 @@ export async function getLegalPage(locale: Locale, key: LegalPageKey) {
   return { title: page.title, body: page.body };
 }
 
-/** Page images: AR falls back to the EN image, which falls back to the static default. */
+/** Alt text of the design images (public/images) that are registered in the media library, by path */
+async function cachedDesignImageAlts(): Promise<Record<string, { altEn: string; altAr: string }>> {
+  "use cache";
+  cacheTag(TAGS.media);
+  cacheLife("max");
+  const rows = await prisma.media.findMany({ where: { path: { startsWith: "/images/" } }, select: { path: true, altEn: true, altAr: true } });
+  return Object.fromEntries(rows.map((r) => [r.path, { altEn: r.altEn, altAr: r.altAr }]));
+}
+
+/**
+ * Page images: AR falls back to the EN image, which falls back to the static default. A default design
+ * image takes the alt text saved on it in the media library, if it is there.
+ */
 export async function getPageImages(locale: Locale): Promise<Record<ImageBlockKey, SiteImage>> {
-  const [own, en] = await Promise.all([cachedBlocks(locale), locale === "en" ? null : cachedBlocks("en")]);
+  const [own, en, alts] = await Promise.all([cachedBlocks(locale), locale === "en" ? null : cachedBlocks("en"), cachedDesignImageAlts()]);
   const find = (rows: Awaited<ReturnType<typeof cachedBlocks>> | null, key: string) =>
     rows?.find((r) => r.key === key && r.media)?.media ?? null;
   const out = {} as Record<ImageBlockKey, SiteImage>;
   for (const def of IMAGE_BLOCKS) {
     const media = find(own, def.key) ?? find(en, def.key);
-    out[def.key as ImageBlockKey] = mediaToImage(media, locale, images[def.defaultImage]);
+    const fallback: SiteImage = images[def.defaultImage];
+    const lib = alts[fallback.src];
+    const alt = (locale === "ar" ? lib?.altAr : lib?.altEn) || fallback.alt;
+    out[def.key as ImageBlockKey] = mediaToImage(media, locale, alt ? { ...fallback, alt } : fallback);
   }
   return out;
 }
