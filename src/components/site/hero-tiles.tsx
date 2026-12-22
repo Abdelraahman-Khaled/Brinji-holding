@@ -146,13 +146,35 @@ function DesktopTiles({ items }: { items: TimelineItem[] }) {
   );
 }
 
+/** Scroll the strip itself (never the page) so card `i` starts at its scroll padding; works in RTL */
+function scrollToCard(el: HTMLElement, i: number) {
+  const card = el.children[i] as HTMLElement | undefined;
+  if (!card) return;
+  const rtl = getComputedStyle(el).direction === "rtl";
+  const pad = parseFloat(getComputedStyle(el).scrollPaddingInlineStart) || 0;
+  const a = card.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  const delta = rtl ? b.right - pad - a.right : a.left - b.left - pad;
+  el.scrollTo({ left: el.scrollLeft + (rtl ? -delta : delta), behavior: "smooth" });
+}
+
+/** Mobile autoplay: PER_PAGE cards per step, every SLIDE_MS; a touch pauses it for RESUME_MS */
+const PER_PAGE = 2;
+const SLIDE_MS = 3000;
+const RESUME_MS = 5000;
+
 /**
- * Mobile: a swipeable strip of equal cards (two in view, the next one peeking) that starts on the page's
- * side padding, fades out towards the trailing edge while there is more to see, and shows dots for the
- * position. Mirrored in RTL (scrollLeft is 0 → negative there, hence the Math.abs).
+ * Mobile: a strip of equal cards (two in view, the next one peeking) that starts on the page's side padding,
+ * fades out towards the trailing edge while there is more to see, and shows one dot per page of two. It
+ * plays on its own, two cards at a time, sliding back to the start after the last page; swiping works
+ * as usual and pauses it. Mirrored in RTL (scrollLeft is 0 → negative there, hence the Math.abs).
  */
 function MobileStrip({ items }: { items: TimelineItem[] }) {
   const ref = useRef<HTMLOListElement>(null);
+  const reduce = useReducedMotion();
+  const pausedUntil = useRef(0);
+  const dotClicked = useRef(false);
+  const pages = Math.ceil(items.length / PER_PAGE);
   const [active, setActive] = useState(0);
   const [atEnd, setAtEnd] = useState(items.length <= 2);
 
@@ -165,21 +187,54 @@ function MobileStrip({ items }: { items: TimelineItem[] }) {
       const x = Math.abs(el.scrollLeft);
       const max = el.scrollWidth - el.clientWidth;
       setAtEnd(x >= max - 2);
-      // at the very end the last card is the "current" one, even if two cards share the view
-      setActive(x >= max - 2 ? items.length - 1 : Math.min(items.length - 1, Math.round(x / step)));
+      // page of the first card in view; at the very end, the last page
+      setActive(x >= max - 2 ? pages - 1 : Math.min(pages - 1, Math.floor(Math.round(x / step) / PER_PAGE)));
     };
     update();
     el.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
+
+    const pause = () => (pausedUntil.current = Date.now() + RESUME_MS);
+    el.addEventListener("pointerdown", pause, { passive: true });
+    el.addEventListener("touchstart", pause, { passive: true });
+    el.addEventListener("wheel", pause, { passive: true });
+
+    let visible = true;
+    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.5 });
+    io.observe(el);
+
+    const id =
+      reduce || pages < 2
+        ? undefined
+        : window.setInterval(() => {
+            if (dotClicked.current) {
+              dotClicked.current = false;
+              pause();
+            }
+            if (!visible || Date.now() < pausedUntil.current || document.visibilityState !== "visible") return;
+            const card = el.firstElementChild as HTMLElement | null;
+            const step = card ? card.offsetWidth + parseFloat(getComputedStyle(el).columnGap || "0") : el.clientWidth;
+            const x = Math.abs(el.scrollLeft);
+            const atEnd = x >= el.scrollWidth - el.clientWidth - 2;
+            const page = Math.floor(Math.round(x / step) / PER_PAGE);
+            scrollToCard(el, atEnd ? 0 : (page + 1) * PER_PAGE);
+          }, SLIDE_MS);
+
     return () => {
+      window.clearInterval(id);
+      io.disconnect();
       el.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      el.removeEventListener("pointerdown", pause);
+      el.removeEventListener("touchstart", pause);
+      el.removeEventListener("wheel", pause);
     };
-  }, [items.length]);
+  }, [items.length, pages, reduce]);
 
-  // scrollIntoView honours the strip's scroll padding and the writing direction
-  const go = (i: number) =>
-    (ref.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+  const go = (page: number) => {
+    dotClicked.current = true; // the autoplay pauses on its next tick
+    if (ref.current) scrollToCard(ref.current, page * PER_PAGE);
+  };
 
   return (
     <div aria-hidden className="relative z-10 lg:hidden">
@@ -192,16 +247,20 @@ function MobileStrip({ items }: { items: TimelineItem[] }) {
         )}
       >
         {items.map((m, i) => (
-          <li key={`${m.year}-${i}`} className="relative w-[42vw] max-w-56 shrink-0 snap-start ps-3 pt-1 pb-6">
+          <li
+            key={`${m.year}-${i}`}
+            // snap only where a page of two starts, so a swipe also moves two cards
+            className={cn("relative w-[42vw] max-w-56 shrink-0 ps-3 pt-1 pb-6", i % PER_PAGE === 0 && "snap-start")}
+          >
             <Milestone shown={{ item: m, from: m.year - 12 }} delay={0.3 + Math.min(i, 5) * 0.15} lineClass="w-px" />
           </li>
         ))}
       </ol>
-      {items.length > 2 ? (
+      {pages > 1 ? (
         <div className="mt-3 flex justify-center gap-1.5">
-          {items.map((m, i) => (
+          {Array.from({ length: pages }, (_, i) => (
             <button
-              key={`${m.year}-${i}`}
+              key={i}
               type="button"
               tabIndex={-1}
               onClick={() => go(i)}
