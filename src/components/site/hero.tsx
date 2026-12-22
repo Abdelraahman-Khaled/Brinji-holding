@@ -139,7 +139,8 @@ export async function CubesHero({ milestones, image = "hero/cubes" }: { mileston
   const isCubes = resolveImage(image).src === resolveImage("hero/cubes").src;
   return (
     <>
-      <header className={shellClass}>
+      {/* mobile: a little shorter than the inner-page heroes, so the strip sits closer to the nav */}
+      <header className={cn(shellClass, "min-h-[28rem] gap-8 pb-10 lg:min-h-[34rem]")}>
         {/* XD: #033934 base · cube field (1920×1080 from the top, at CUBES_OPACITY) · left gradient */}
         <div aria-hidden className="absolute inset-0 -z-10 bg-teal-darker">
           <div className="absolute inset-0 lg:bottom-auto lg:h-[115.26%]" style={isCubes ? { opacity: CUBES_OPACITY } : undefined}>
