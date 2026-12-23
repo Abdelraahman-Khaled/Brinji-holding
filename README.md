@@ -118,7 +118,6 @@ All variables live in `.env` (template: `.env.example`).
 | `ADMIN_RESET_PASSWORD` | no | `true` for one seed run resets the admin password to `ADMIN_PASSWORD` |
 | `SEED_ON_START` | no | `true` runs the (idempotent) seed when the container starts |
 | `UPLOAD_DIR` | no | Upload folder (default `./uploads`; `/app/uploads` volume in Docker) |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Cloudflare Turnstile keys: turn on the "not a robot" check of the contact and application forms (read at start, no rebuild) |
 | `UPLOAD_FORMAT` | no | `webp` (default) or `avif` for uploaded images |
 
 ## 4. Scripts

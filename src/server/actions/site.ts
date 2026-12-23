@@ -11,7 +11,6 @@ import { sanitizePlain, sanitizeRichText } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import { deleteUploadedFile } from "@/lib/uploads";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { passedTurnstile } from "@/lib/turnstile";
 import { IMAGE_BLOCKS, TEXT_BLOCKS } from "@/content/blocks";
 import { CAROUSEL_KEY } from "@/content/carousel";
 import { loadPageSeo, loadSiteMeta, SETTINGS_KEY } from "@/lib/data";
@@ -188,7 +187,7 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
 }
 
 /* --------------------------------------------------------------------- Inbox */
-export async function submitContact(input: ContactInput, locale: string, captcha: string): Promise<ActionResult> {
+export async function submitContact(input: ContactInput, locale: string): Promise<ActionResult> {
   const parsed = contactSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   // Honeypot filled: pretend success, store nothing
@@ -198,7 +197,6 @@ export async function submitContact(input: ContactInput, locale: string, captcha
   if (!rateLimit(`contact:${ip}`, 5, 10 * 60_000).ok) {
     return { ok: false, error: "rateLimited" };
   }
-  if (!(await passedTurnstile(captcha))) return { ok: false, error: "captcha" };
   const msg = await prisma.contactMessage.create({
     data: {
       topic: parsed.data.topic,

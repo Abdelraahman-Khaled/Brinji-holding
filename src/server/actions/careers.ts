@@ -9,7 +9,6 @@ import { requireUser } from "@/lib/require-admin";
 import { sanitizePlain, sanitizeRichText } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { passedTurnstile } from "@/lib/turnstile";
 import { CvError, deleteCv, resolveCvPath, storeCv } from "@/lib/cv-storage";
 import { CAREERS_EMAIL, logoAttachment, sendMail } from "@/lib/mailer";
 import { applicationEmail } from "@/lib/emails/application-email";
@@ -50,7 +49,6 @@ export async function submitApplication(formData: FormData, locale: string): Pro
 
   const ip = clientIp(await headers());
   if (!rateLimit(`apply:${ip}`, 5, 30 * 60_000).ok) return { ok: false, error: "rateLimited" };
-  if (!(await passedTurnstile(formData.get("captcha")))) return { ok: false, error: "captcha" };
 
   const job = await prisma.job.findFirst({
     where: { id: parsed.data.jobId, status: "PUBLISHED" },
