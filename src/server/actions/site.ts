@@ -2,6 +2,7 @@
 
 /** Site content blocks, settings, media library and inbox. */
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/lib/require-admin";
@@ -31,6 +32,8 @@ import {
 } from "@/lib/validations/content";
 import { contactSchema, type ContactInput } from "@/lib/validations/contact";
 import { isLocale } from "@/i18n/routing";
+import { CAREERS_EMAIL, logoAttachment, sendMail } from "@/lib/mailer";
+import { contactEmail } from "@/lib/emails/contact-email";
 import { expire, invalid, LOCALES, prismaError, type ActionResult } from "../action-utils";
 
 /* ------------------------------------------------------------ Content blocks */
@@ -196,7 +199,7 @@ export async function submitContact(input: ContactInput, locale: string, captcha
     return { ok: false, error: "rateLimited" };
   }
   if (!(await passedTurnstile(captcha))) return { ok: false, error: "captcha" };
-  await prisma.contactMessage.create({
+  const msg = await prisma.contactMessage.create({
     data: {
       topic: parsed.data.topic,
       fullName: sanitizePlain(parsed.data.fullName),
@@ -208,7 +211,28 @@ export async function submitContact(input: ContactInput, locale: string, captcha
       ip,
     },
   });
+  // Email the team after the response is sent; the message is already saved in the dashboard.
+  after(() => notifyContact(msg));
   return { ok: true };
+}
+
+async function notifyContact(msg: {
+  id: string; topic: string; fullName: string; email: string; phone: string; message: string; page: string; locale: string; createdAt: Date;
+}) {
+  try {
+    const logo = await logoAttachment();
+    const { subject, html, text } = contactEmail({ ...msg, hasLogo: !!logo });
+    await sendMail({
+      to: CAREERS_EMAIL,
+      replyTo: { name: msg.fullName, address: msg.email },
+      subject,
+      html,
+      text,
+      attachments: logo ? [logo] : [],
+    });
+  } catch (err) {
+    console.error("[mail] contact notification failed", msg.id, err);
+  }
 }
 
 export async function setMessageRead(id: string, read: boolean): Promise<ActionResult> {

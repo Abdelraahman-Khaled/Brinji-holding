@@ -342,8 +342,8 @@ export const offices: OfficeRecord[] = [
     country: "uae",
     name: { en: "UAE", ar: "الإمارات" },
     address: {
-      en: "Office 1605, The One Tower, Sheik Zayed Road Barsha Heights\nDubai | United Arab Emirates",
-      ar: "مكتب 1605، برج ذا ون، شارع الشيخ زايد، برشا هايتس، دبي، الإمارات العربية المتحدة",
+      en: "Office 1604, The One Tower, Sheik Zayed Road Barsha Heights\nDubai | United Arab Emirates",
+      ar: "مكتب 1604، برج ذا ون، شارع الشيخ زايد، برشا هايتس، دبي، الإمارات العربية المتحدة",
     },
     phone: "+971 4 2771100",
     mapQuery: "The One Tower, Barsha Heights, Dubai",
