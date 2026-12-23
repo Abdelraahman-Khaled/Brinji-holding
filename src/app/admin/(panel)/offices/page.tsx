@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { SortableTable } from "@/components/admin/sortable-table";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { countryLabel } from "@/server/admin-data";
 export const metadata: Metadata = { title: "Offices" };
 
 export default async function OfficesPage() {
-  await requireAdmin();
+  await requireUser("content");
   const rows = await prisma.office.findMany({
     orderBy: [{ order: "asc" }],
     include: { translations: { where: { locale: "en" }, select: { name: true, address: true } } },

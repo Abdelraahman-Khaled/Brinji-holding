@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { byLocale, toMediaItem } from "@/server/admin-data";
 import { PartnerForm } from "../partner-form";
@@ -9,7 +9,7 @@ import { PartnerForm } from "../partner-form";
 export const metadata: Metadata = { title: "Edit partner" };
 
 export default async function EditPartnerPage({ params }: PageProps<"/admin/partners/[id]">) {
-  await requireAdmin();
+  await requireUser("content");
   const { id } = await params;
   const [p, companies] = await Promise.all([
     prisma.partner.findUnique({

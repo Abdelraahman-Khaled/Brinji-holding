@@ -29,7 +29,7 @@ export const SEO_PAGES = [
     defaults: {
       title: l("Brinji Holding: a holding company with a long-term vision", "برنجي القابضة: شركة قابضة برؤية طويلة الأمد"),
       description: l(
-        "Family-owned holding company founded in 1998 with specialised businesses in food and beverage manufacturing, FMCG distribution, marketing and healthcare across Syria, Türkiye and the UAE.",
+        "Family-owned holding company founded in 1998: food and beverage manufacturing, FMCG distribution, marketing and healthcare in Syria, Türkiye and the UAE.",
         "شركة عائلية قابضة تأسست عام 1998 تضم شركات متخصصة في تصنيع الأغذية والمشروبات وتوزيع السلع الاستهلاكية والتسويق والرعاية الصحية في سوريا وتركيا والإمارات.",
       ),
     },

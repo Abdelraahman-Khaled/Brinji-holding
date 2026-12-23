@@ -10,6 +10,7 @@ import { ROUTES } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { applicationSchema, checkCvFile, CV_ACCEPT, type ApplicationInput, type CvError } from "@/lib/validations/careers";
 import { submitApplication } from "@/server/actions/careers";
+import { useTurnstile } from "./turnstile";
 
 const fieldClass =
   "block w-full border-0 border-b border-primary bg-transparent px-1 py-3 text-14 text-teal-dark placeholder:text-gray-text/90 focus:border-b-2 focus:outline-none aria-invalid:border-destructive md:text-18 lg:text-25";
@@ -23,6 +24,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
   const [cvError, setCvError] = useState<CvError | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const { attach, getToken, renew } = useTurnstile();
 
   const {
     register,
@@ -48,10 +50,13 @@ export function ApplyForm({ jobId }: { jobId: string }) {
     const cvProblem = checkCvFile(file);
     setCvError(cvProblem);
     if (cvProblem || !file) return;
+    const proof = getToken();
+    if (proof === null) return setFormError(msg("captcha"));
 
     const data = new FormData();
     for (const [k, v] of Object.entries(values)) data.append(k, String(v ?? ""));
     data.append("cv", file);
+    data.append("captcha", proof);
     try {
       const res = await submitApplication(data, locale);
       if (res.ok) {
@@ -66,6 +71,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
     } catch {
       setFormError(msg("generic"));
     }
+    renew();
   }
 
   if (sent) {
@@ -178,6 +184,8 @@ export function ApplyForm({ jobId }: { jobId: string }) {
         </label>
         {error(errors.consent)}
       </div>
+
+      <div ref={attach} className="empty:-mt-5" />
 
       {formError ? (
         <p role="alert" className="text-14 text-destructive">

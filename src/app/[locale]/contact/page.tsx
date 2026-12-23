@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HERO_ART, HERO_TITLE, PageHero } from "@/components/site/hero";
 import { OfficeBlock } from "@/components/site/office-block";
+import { JsonLd } from "@/components/site/json-ld";
 import { ContactForm } from "@/components/site/contact-form";
-import { getOffices, getPageCopy, getPageImages, getPageSeo } from "@/lib/data";
+import { getOffices, getPageCopy, getPageImages, getPageSeo, getSettings } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
 import { PageTags } from "@/components/site/page-tags";
 import { param } from "@/lib/params";
+import { officesSchema } from "@/lib/schema";
 import { buildMetadata } from "@/lib/seo";
 import { ROUTES } from "@/lib/site";
 import { CONTACT_TOPICS, type ContactTopic } from "@/lib/validations/contact";
@@ -37,11 +39,12 @@ async function ContactFormWithTopic({ searchParams }: { searchParams: PageProps<
 
 export default async function ContactPage({ searchParams }: PageProps<"/[locale]/contact">) {
   const locale = await getCurrentLocale();
-  const [copy, images, offices] = await Promise.all([getPageCopy(locale), getPageImages(locale), getOffices(locale)]);
+  const [copy, images, offices, settings] = await Promise.all([getPageCopy(locale), getPageImages(locale), getOffices(locale), getSettings()]);
 
   return (
     <>
       <PageTags page="contact" />
+      {offices.length ? <JsonLd nodes={[officesSchema(settings, offices)]} /> : null}
       <PageHero image={images["contact.heroImage"]} title={copy.contact.heroTitle} layout={HERO_TITLE.contact} art={HERO_ART.contact} />
       <main id="content">
         <div className="py-20 lg:pt-d-388 lg:pb-d-283">

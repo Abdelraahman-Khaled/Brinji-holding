@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getAdmin } from "@/lib/require-admin";
+import { getUserWith } from "@/lib/require-admin";
 import { prisma } from "@/lib/prisma";
 
 /** GET ?page=1&q=  → media library page for the image picker */
 export async function GET(req: Request) {
-  const admin = await getAdmin();
+  const admin = await getUserWith("media");
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const url = new URL(req.url);

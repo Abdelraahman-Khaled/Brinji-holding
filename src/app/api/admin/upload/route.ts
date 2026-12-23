@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdmin } from "@/lib/require-admin";
+import { getUserWith } from "@/lib/require-admin";
 import { prisma } from "@/lib/prisma";
 import { processAndStoreImage, UploadError } from "@/lib/uploads";
 import { UPLOAD_MAX_BYTES } from "@/lib/validations/content";
@@ -11,7 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
  * and creates a Media row (path + dimensions only).
  */
 export async function POST(req: Request) {
-  const admin = await getAdmin();
+  const admin = await getUserWith("media");
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   if (!rateLimit(`upload:${admin.id}`, 60, 60_000).ok) {

@@ -1,10 +1,10 @@
 "use client";
 
 import { ChevronDown, Wand2 } from "lucide-react";
-import { useRef } from "react";
+import { useId, useEffect, useRef } from "react";
 import { Controller, useFormContext, useWatch, type FieldValues, type Path } from "react-hook-form";
 import { cn } from "@/lib/utils";
-import { slugify } from "@/lib/validations/common";
+import { hyphenate, normalizeSlug, slugify } from "@/lib/validations/common";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -46,10 +46,18 @@ export function FieldShell({
   children: React.ReactNode;
   className?: string;
 }) {
+  const groupId = useId();
+  const labelClass = "text-[0.8125rem] font-semibold text-teal-dark";
+  // Without one input to point at (editor, image, checkboxes), the label names the whole group
+  const group = !id && !!label;
   return (
-    <div className={cn("space-y-1.5", className)}>
-      {label ? (
-        <Label htmlFor={id} className="text-[0.8125rem] font-semibold text-teal-dark">
+    <div className={cn("space-y-1.5", className)} role={group ? "group" : undefined} aria-labelledby={group ? groupId : undefined}>
+      {group ? (
+        <p id={groupId} className={cn("flex items-center gap-2 leading-none", labelClass)}>
+          {label}
+        </p>
+      ) : label ? (
+        <Label htmlFor={id} className={labelClass}>
           {label}
         </Label>
       ) : null}
@@ -75,6 +83,8 @@ export function TextField<T extends FieldValues>({
   type = "text",
   placeholder,
   maxLength,
+  strict,
+  min,
   className,
 }: {
   name: Path<T>;
@@ -86,12 +96,17 @@ export function TextField<T extends FieldValues>({
   type?: string;
   placeholder?: string;
   maxLength?: number;
+  /** Typing stops at maxLength (otherwise the counter turns red and saving is refused) */
+  strict?: boolean;
+  /** Earliest day a date field offers */
+  min?: string;
   className?: string;
 }) {
   const { register, control } = useFormContext<T>();
   const error = useFieldError(name);
   const value = useWatch({ control, name }) as string | undefined;
   const id = `f-${name}`;
+  const limit = strict ? maxLength : undefined;
   const counter = maxLength ? (
     <span className={cn("float-end tabular-nums", (value?.length ?? 0) > maxLength && "text-destructive")}>
       {value?.length ?? 0}/{maxLength}
@@ -111,9 +126,9 @@ export function TextField<T extends FieldValues>({
       className={className}
     >
       {textarea ? (
-        <Textarea id={id} dir={dir} rows={rows} placeholder={placeholder} aria-invalid={!!error} className="bg-white" {...register(name)} />
+        <Textarea id={id} dir={dir} rows={rows} placeholder={placeholder} maxLength={limit} aria-invalid={!!error} className="bg-white" {...register(name)} />
       ) : (
-        <Input id={id} dir={dir} type={type} placeholder={placeholder} aria-invalid={!!error} className="bg-white" {...register(name)} />
+        <Input id={id} dir={dir} type={type} placeholder={placeholder} maxLength={limit} min={min} aria-invalid={!!error} className="bg-white" {...register(name)} />
       )}
     </FieldShell>
   );
@@ -263,12 +278,15 @@ export function MediaField<T extends FieldValues>({
   hint,
   initial,
   aspect,
+  original,
 }: {
   name: Path<T>;
   label: string;
   hint?: string;
   initial?: MediaItem | null;
   aspect?: string;
+  /** Address of the image the site uses while none is chosen */
+  original?: string;
 }) {
   const { control } = useFormContext<T>();
   const error = useFieldError(name);
@@ -277,7 +295,7 @@ export function MediaField<T extends FieldValues>({
       <Controller
         control={control}
         name={name}
-        render={({ field }) => <MediaPicker value={field.value ?? ""} initial={initial} onChange={field.onChange} aspect={aspect} />}
+        render={({ field }) => <MediaPicker value={field.value ?? ""} initial={initial} onChange={field.onChange} aspect={aspect} original={original} />}
       />
     </FieldShell>
   );
@@ -289,14 +307,17 @@ export function RichTextField<T extends FieldValues>({
   label,
   dir,
   compact,
+  altSource,
 }: {
   name: Path<T>;
   jsonName?: Path<T>;
   label: React.ReactNode;
   dir: "ltr" | "rtl";
   compact?: boolean;
+  /** Field holding the title used as the default alt text of images in this text */
+  altSource?: Path<T>;
 }) {
-  const { control, setValue } = useFormContext<T>();
+  const { getValues, control, setValue } = useFormContext<T>();
   const error = useFieldError(name);
   const editorRef = useRef<EditorHandle>(null);
   return (
@@ -312,6 +333,7 @@ export function RichTextField<T extends FieldValues>({
             placeholder={dir === "rtl" ? "اكتب المحتوى هنا..." : "Start typing your content here..."}
             minHeight={compact ? "200px" : "300px"}
             showSaveButton={false}
+            getDefaultAlt={altSource ? () => String(getValues(altSource) ?? "").trim() : undefined}
             onContentChange={(html) => {
               field.onChange(isEmptyHtml(html) ? "" : html);
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -324,7 +346,10 @@ export function RichTextField<T extends FieldValues>({
   );
 }
 
-/** Slug input with a "generate from title" helper */
+/**
+ * Slug input. Until someone types in it, an empty slug follows the title; spaces become hyphens as
+ * they are typed (the server cleans it again, see normalizeSlug).
+ */
 export function SlugField<T extends FieldValues>({
   name,
   source,
@@ -340,22 +365,53 @@ export function SlugField<T extends FieldValues>({
   ascii?: boolean;
   prefix?: string;
 }) {
-  const { register, setValue, getValues } = useFormContext<T>();
+  const { register, setValue, getValues, control } = useFormContext<T>();
   const error = useFieldError(name);
   const id = `f-${name}`;
+  const field = register(name);
+  const title = String(useWatch({ control, name: source }) ?? "");
+  const follow = useRef(!getValues(name));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const set = (value: string, validate: boolean) => setValue(name, value as any, { shouldDirty: true, shouldValidate: validate });
+
+  useEffect(() => {
+    if (!follow.current || !title) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    setValue(name, slugify(title, { ascii }) as any, { shouldDirty: true });
+  }, [title, ascii, name, setValue]);
   return (
     <FieldShell id={id} label={label} error={error} hint={prefix ? <span dir="ltr">{prefix}</span> : undefined}>
       <div className="flex gap-2">
-        <Input id={id} dir={dir} aria-invalid={!!error} className="bg-white" {...register(name)} />
+        <Input
+          id={id}
+          dir={dir}
+          aria-invalid={!!error}
+          className="bg-white"
+          {...field}
+          onChange={(e) => {
+            const el = e.target;
+            const caret = el.selectionStart;
+            const next = hyphenate(el.value);
+            if (next !== el.value) {
+              const removed = el.value.length - next.length;
+              el.value = next;
+              if (caret !== null) el.setSelectionRange(Math.max(0, caret - removed), Math.max(0, caret - removed));
+            }
+            follow.current = next === "";
+            void field.onChange(e);
+          }}
+          onBlur={(e) => {
+            const clean = normalizeSlug(e.target.value);
+            if (clean !== e.target.value) set(clean, false);
+            void field.onBlur(e);
+          }}
+        />
         <Button
           type="button"
           variant="outline"
           title="Generate from title"
           aria-label="Generate slug from title"
-          onClick={() =>
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            setValue(name, slugify(String(getValues(source) ?? ""), { ascii }) as any, { shouldDirty: true, shouldValidate: true })
-          }
+          onClick={() => set(slugify(title, { ascii }), true)}
         >
           <Wand2 />
         </Button>

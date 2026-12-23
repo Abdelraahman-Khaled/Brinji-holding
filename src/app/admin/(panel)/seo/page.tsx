@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { loadSiteMeta } from "@/lib/data";
 import { SITE_URL } from "@/lib/site";
@@ -8,7 +8,7 @@ import { SeoTable } from "./seo-table";
 export const metadata: Metadata = { title: "SEO & Tracking" };
 
 export default async function SeoPage() {
-  await requireAdmin();
+  await requireUser("admin");
   const meta = await loadSiteMeta();
   return (
     <>

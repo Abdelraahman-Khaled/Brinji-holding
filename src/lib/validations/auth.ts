@@ -7,15 +7,17 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.input<typeof loginSchema>;
 
+export const newPasswordSchema = z
+  .string()
+  .min(10, { error: "Use at least 10 characters" })
+  .max(200)
+  .regex(/[A-Za-z]/, { error: "Include at least one letter" })
+  .regex(/[0-9]/, { error: "Include at least one number" });
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, { error: "Enter your current password" }).max(200),
-    newPassword: z
-      .string()
-      .min(10, { error: "Use at least 10 characters" })
-      .max(200)
-      .regex(/[A-Za-z]/, { error: "Include at least one letter" })
-      .regex(/[0-9]/, { error: "Include at least one number" }),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((v) => v.newPassword === v.confirmPassword, { path: ["confirmPassword"], error: "Passwords do not match" });

@@ -27,6 +27,15 @@ enum PostStatus {
   PUBLISHED
 }
 
+/// ADMIN: everything · EDITOR: site content, directory, jobs, page SEO (no posts) ·
+/// WRITER: their own posts · INBOX: job applications and contact messages
+enum Role {
+  ADMIN
+  EDITOR
+  WRITER
+  INBOX
+}
+
 enum JobStatus {
   DRAFT
   PUBLISHED
@@ -50,9 +59,31 @@ model User {
   email        String    @unique
   name         String
   passwordHash String
+  role         Role      @default(WRITER)
+  /// false = cannot sign in; a writer's public page and articles stay online
+  active       Boolean   @default(true)
+  /// Writers: address of the public author page (/authors/<slug>)
+  slug         String?   @unique
+  photoId      String?
+  photo        Media?    @relation("UserPhoto", fields: [photoId], references: [id], onDelete: SetNull)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  translations UserTranslation[]
+  posts        Post[]
+}
+
+/// Public author name and bio of a writer
+model UserTranslation {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locale Locale
+  name   String
+  bio    String @default("") @db.Text
+
+  @@unique([userId, locale])
 }
 
 // ---------------------------------------------------------------------------
@@ -76,6 +107,7 @@ model Media {
   postCovers    Post[]         @relation("PostCover")
   postOgImages  Post[]         @relation("PostOgImage")
   contentBlocks ContentBlock[]
+  userPhotos    User[]         @relation("UserPhoto")
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +258,9 @@ model Post {
   country     Country?
   companyId   String?
   company     Company?   @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  /// The writer shown on the article. Required to publish (checked in savePost)
+  authorId    String?
+  author      User?      @relation(fields: [authorId], references: [id], onDelete: SetNull)
   coverId     String?
   cover       Media?     @relation("PostCover", fields: [coverId], references: [id], onDelete: SetNull)
   ogImageId   String?
@@ -236,6 +271,7 @@ model Post {
   translations PostTranslation[]
 
   @@index([status, publishedAt])
+  @@index([authorId])
 }
 
 model PostTranslation {
@@ -250,6 +286,8 @@ model PostTranslation {
   contentHtml    String  @db.Text
   seoTitle       String?
   seoDescription String?
+  /// Optional questions and answers under the article: [{ question, answer }]
+  faq            Json    @default("[]")
 
   @@unique([postId, locale])
   @@unique([locale, slug])
@@ -343,6 +381,24 @@ model SiteSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Redirects: read by src/proxy.ts (see src/lib/redirects.ts)
+// ---------------------------------------------------------------------------
+
+model Redirect {
+  id          String   @id @default(cuid())
+  /// Decoded path without query or trailing slash, e.g. "/en/news/old-post"
+  source      String   @unique
+  /// Decoded path on this site or a full https:// address; "" for 410 Gone
+  destination String   @default("")
+  /// 301, 302, 307, 308 or 410
+  statusCode  Int      @default(301)
+  enabled     Boolean  @default(true)
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------

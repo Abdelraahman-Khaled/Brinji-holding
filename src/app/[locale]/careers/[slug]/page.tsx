@@ -3,17 +3,18 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Briefcase, Building2, CalendarClock, Clock, MapPin } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { PageHero } from "@/components/site/hero";
+import { JsonLd } from "@/components/site/json-ld";
 import { Reveal } from "@/components/site/reveal";
 import { ApplyForm } from "@/components/site/apply-form";
 import { Link } from "@/i18n/navigation";
 import { locales, type Locale } from "@/i18n/routing";
-import { getJobBySlug, getPageCopy, getPageImages, getSiteUrl } from "@/lib/data";
+import { getJobBySlug, getPageCopy, getPageImages, getSettings } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { getCurrentLocale } from "@/lib/locale";
-import { buildMetadata, localeUrl } from "@/lib/seo";
+import { clipText, META_DESCRIPTION_MAX } from "@/lib/meta-limits";
+import { breadcrumbSchema, jobSchema } from "@/lib/schema";
+import { buildMetadata } from "@/lib/seo";
 import { ROUTES } from "@/lib/site";
-
-const COUNTRY_CODES = { syria: "SY", turkiye: "TR", uae: "AE" } as const;
 
 function jobPaths(slugs: Record<Locale, string>) {
   return Object.fromEntries(locales.map((l) => [l, `${ROUTES.careers}/${slugs[l]}`])) as Record<Locale, string>;
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/careers/
     locale,
     path: jobPaths(job.slugs),
     title: job.seoTitle || `${job.title} · ${job.companyName} · ${job.city}`,
-    description: job.seoDescription || job.summary,
+    description: job.seoDescription || clipText(job.summary, META_DESCRIPTION_MAX),
     image: images["careers.heroImage"],
     noIndex: job.status !== "PUBLISHED",
   });
@@ -39,11 +40,12 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
   const locale = await getCurrentLocale();
   const job = await getJobBySlug(locale, slug);
   if (!job) notFound();
-  const [copy, images, t, common] = await Promise.all([
+  const [copy, images, t, common, settings] = await Promise.all([
     getPageCopy(locale),
     getPageImages(locale),
     getTranslations("careers"),
     getTranslations("common"),
+    getSettings(),
   ]);
 
   // Request-time check (pages render per request, so "now" is accurate)
@@ -56,33 +58,6 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
     { icon: Clock, label: t("type"), value: t(`employmentTypes.${job.employmentType}` as "employmentTypes.FULL_TIME") },
     job.closesAt ? { icon: CalendarClock, label: t("closesOn"), value: `${t("closesOn")} ${formatDate(locale, job.closesAt)}` } : null,
   ].filter(Boolean) as { icon: typeof Building2; label: string; value: string }[];
-
-  const siteUrl = await getSiteUrl();
-  const jobPostingJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "JobPosting",
-    title: job.title,
-    description: job.descriptionHtml,
-    identifier: { "@type": "PropertyValue", name: job.companyName, value: job.refCode },
-    datePosted: job.publishedAt,
-    ...(job.closesAt ? { validThrough: job.closesAt } : {}),
-    employmentType: job.employmentType,
-    hiringOrganization: {
-      "@type": "Organization",
-      name: job.companyName,
-      sameAs: `${siteUrl}/${locale}`,
-      logo: `${siteUrl}/images/brand/brinji-logo.webp`,
-    },
-    jobLocation: {
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: job.city,
-        ...(job.companyCountry ? { addressCountry: COUNTRY_CODES[job.companyCountry] } : {}),
-      },
-    },
-    url: localeUrl(locale, jobPaths(job.slugs)[locale], siteUrl),
-  };
 
   return (
     <>
@@ -123,12 +98,16 @@ export default async function JobPage({ params }: PageProps<"/[locale]/careers/[
           </div>
         </article>
       </main>
-      {!isClosed ? (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingJsonLd).replace(/</g, "\\u003c") }}
-        />
-      ) : null}
+      <JsonLd
+        nodes={[
+          ...(isClosed ? [] : [jobSchema(settings, locale, job)]),
+          breadcrumbSchema(settings, locale, [
+            { name: common("home"), path: "" },
+            { name: copy.careers.heroTitle, path: ROUTES.careers },
+            { name: job.title, path: jobPaths(job.slugs)[locale] },
+          ]),
+        ]}
+      />
     </>
   );
 }

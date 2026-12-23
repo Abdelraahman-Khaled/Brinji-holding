@@ -1,7 +1,8 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { FormProvider, useWatch } from "react-hook-form";
 import { useActionForm } from "@/components/admin/use-action-form";
 import {
@@ -14,12 +15,17 @@ import {
   TextField,
   type AdminLocale,
 } from "@/components/admin/fields";
+import { TranslationPreview, type PreviewSite } from "@/components/admin/google-preview";
 import { DeleteButton, SaveBar } from "@/components/admin/controls";
 import type { MediaItem } from "@/components/admin/media-picker";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { postSchema, type PostInput } from "@/lib/validations/content";
+import { formatDate } from "@/lib/format";
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/meta-limits";
 import { deletePost, savePost } from "@/server/actions/posts";
+import { FaqField } from "./faq-field";
+import { CreateWriterDialog } from "../users/user-form";
 
 const COUNTRY_OPTIONS = [
   { value: "syria", label: "Syria" },
@@ -31,17 +37,25 @@ export function PostForm({
   id,
   defaultValues,
   companies,
+  writers,
+  site,
   cover,
   ogImage,
   publicSlugs,
+  today,
 }: {
   id: string | null;
   defaultValues: PostInput;
   companies: { value: string; label: string }[];
+  /** Writers to choose from; null = the signed-in writer signs the article */
+  writers: { value: string; label: string }[] | null;
+  site: PreviewSite;
   cover: MediaItem | null;
   ogImage: MediaItem | null;
   /** slugs of the saved, published version (for "View on site") */
   publicSlugs?: { en: string; ar: string } | null;
+  /** The site's current day, yyyy-mm-dd */
+  today: string;
 }) {
   const router = useRouter();
   const { form, submit, pending } = useActionForm({
@@ -53,8 +67,26 @@ export function PostForm({
       else router.refresh();
     },
   });
-  const status = useWatch({ control: form.control, name: "status" });
+  const [status, publishedAt] = useWatch({ control: form.control, name: ["status", "publishedAt"] });
+  const later = !!publishedAt && publishedAt > today;
+  // Choosing a later day is choosing to publish then; it can still be put back to draft
+  useEffect(
+    () =>
+      form.subscribe({
+        name: "publishedAt",
+        formState: { values: true },
+        callback: ({ values, type }) => {
+          if (type !== "change" || values.publishedAt <= today || values.status !== "DRAFT") return;
+          // once this change has been passed on: a nested one would not reach the watched `status`
+          queueMicrotask(() => form.setValue("status", "PUBLISHED", { shouldDirty: true }));
+        },
+      }),
+    [form, today],
+  );
   const errors = form.formState.errors.translations;
+  const [created, setCreated] = useState<{ value: string; label: string }[]>([]);
+  const [creating, setCreating] = useState(false);
+  const authors = [...(writers ?? []), ...created.filter((c) => !writers?.some((w) => w.value === c.value))];
 
   return (
     <FormProvider {...form}>
@@ -75,19 +107,23 @@ export function PostForm({
               return (
                 <TabsContent key={locale} value={locale} forceMount className="mt-4 space-y-6 data-[state=inactive]:hidden">
                   <FormSection title={`Article · ${LOCALE_META[locale].label}`}>
-                    <TextField<PostInput> name={`${t}.title`} label="Title" dir={dir} maxLength={200} />
+                    <TextField<PostInput> name={`${t}.title`} label="Main heading (H1)" dir={dir} maxLength={200} hint="The article's title, shown on cards and as the only H1 on its page." />
                     <SlugField<PostInput>
                       name={`${t}.slug`}
                       source={`${t}.title`}
                       dir={dir}
                       prefix={`/${locale}/news/…`}
                     />
-                    <TextField<PostInput> name={`${t}.excerpt`} label="Excerpt" textarea rows={3} dir={dir} maxLength={600} hint="Shown on cards and as the default meta description." />
-                    <RichTextField<PostInput> name={`${t}.contentHtml`} jsonName={`${t}.contentJson`} label="Content" dir={dir} />
+                    <TextField<PostInput> name={`${t}.excerpt`} label="Description" textarea rows={3} dir={dir} maxLength={600} hint="Shown on the article cards of the site, and in Google when Meta description is empty." />
+                    <RichTextField<PostInput> name={`${t}.contentHtml`} jsonName={`${t}.contentJson`} altSource={`${t}.title`} label="Content" dir={dir} />
                   </FormSection>
-                  <FormSection title={`SEO · ${LOCALE_META[locale].label}`} description="Leave empty to use the title and excerpt.">
-                    <TextField<PostInput> name={`${t}.seoTitle`} label="Meta title" dir={dir} maxLength={70} />
-                    <TextField<PostInput> name={`${t}.seoDescription`} label="Meta description" textarea rows={2} dir={dir} maxLength={170} />
+                  <FormSection title={`FAQ · ${LOCALE_META[locale].label}`} description="Optional. Questions and answers shown under the article; without any, the section does not appear.">
+                    <FaqField locale={locale} dir={dir} />
+                  </FormSection>
+                  <FormSection title={`SEO · ${LOCALE_META[locale].label}`} description="Leave empty to use the main heading and description.">
+                    <TextField<PostInput> name={`${t}.seoTitle`} label="Meta title" dir={dir} maxLength={META_TITLE_MAX} strict />
+                    <TextField<PostInput> name={`${t}.seoDescription`} label="Meta description" textarea rows={2} dir={dir} maxLength={META_DESCRIPTION_MAX} strict />
+                    <TranslationPreview locale={locale} site={site} basePath="/news" summaryField="excerpt" titleLabel="the main heading" summaryLabel="the article's description" />
                   </FormSection>
                 </TabsContent>
               );
@@ -102,10 +138,30 @@ export function PostForm({
               label="Status"
               options={[
                 { value: "DRAFT", label: "Draft (hidden)" },
-                { value: "PUBLISHED", label: "Published" },
+                { value: "PUBLISHED", label: later ? "Scheduled" : "Published" },
               ]}
             />
-            <TextField<PostInput> name="publishedAt" type="date" label="Publish date" hint="Empty = today when you publish." />
+            {writers ? (
+              <div className="space-y-2">
+                {authors.length ? (
+                  <SelectField<PostInput> name="authorId" label="Author" placeholder="(choose a writer)" options={authors} hint="Required to publish." />
+                ) : (
+                  <p className="border-s-[3px] border-amber-500 bg-amber-50 p-3 text-[0.8125rem] text-amber-900">
+                    There are no writers yet. Create one to publish this article; until then you can save it as a draft.
+                  </p>
+                )}
+                <Button type="button" variant="outline" size="sm" onClick={() => setCreating(true)}>
+                  <UserPlus /> Create writer
+                </Button>
+              </div>
+            ) : null}
+            <TextField<PostInput> name="publishedAt" type="date" label="Publish date" min={today} hint={
+              !later
+                ? "Empty = today when you publish. Choose a later date and the article publishes itself on that day."
+                : status === "PUBLISHED"
+                  ? `Hidden until ${formatDate("en", publishedAt)}, then it publishes itself.`
+                  : "A draft stays hidden, also on this date. Set the status to Scheduled to publish it then."
+            } />
             {status === "PUBLISHED" && publicSlugs ? (
               <div className="flex flex-col gap-2">
                 {(["en", "ar"] as const).map((l) => (
@@ -134,6 +190,16 @@ export function PostForm({
           </SaveBar>
         </div>
       </form>
+      {creating ? (
+        <CreateWriterDialog
+          onClose={() => setCreating(false)}
+          onCreated={(writer) => {
+            setCreated((list) => [...list, writer]);
+            // after the new option is rendered: a <select> ignores a value it has no option for
+            window.setTimeout(() => form.setValue("authorId", writer.value, { shouldDirty: true, shouldValidate: true }), 0);
+          }}
+        />
+      ) : null}
     </FormProvider>
   );
 }

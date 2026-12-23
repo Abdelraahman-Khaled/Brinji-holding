@@ -118,6 +118,7 @@ All variables live in `.env` (template: `.env.example`).
 | `ADMIN_RESET_PASSWORD` | no | `true` for one seed run resets the admin password to `ADMIN_PASSWORD` |
 | `SEED_ON_START` | no | `true` runs the (idempotent) seed when the container starts |
 | `UPLOAD_DIR` | no | Upload folder (default `./uploads`; `/app/uploads` volume in Docker) |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Cloudflare Turnstile keys: turn on the "not a robot" check of the contact and application forms (read at start, no rebuild) |
 | `UPLOAD_FORMAT` | no | `webp` (default) or `avif` for uploaded images |
 
 ## 4. Scripts
@@ -140,15 +141,35 @@ Everything visitors see can be edited at `/admin`, in both languages side by sid
 
 | Section | Manages |
 |---|---|
-| **News & Media** | Blog posts: per-language title/slug/excerpt/content (Tiptap), draft/published, publish date, cover image, social image, SEO title/description, company & country (filters) |
+| **News & Media** | Articles: per-language main heading (H1), slug, description, content (Tiptap, H2–H6, images with their own alt text), author, draft/published, publish date, cover image, social image, meta title/description with a Google preview, optional FAQ, company & country (filters) |
 | **Site content** | Every heading, paragraph and page image (hero backgrounds, gallery, …). Generated from `src/content/blocks.ts`; empty/default values fall back to `src/content/pages.ts` |
 | **Media library** | Upload (drag & drop), alt text EN/AR, delete (blocked while an image is in use) |
 | **Companies / Partners / Timeline / Offices / Departments** | Directory data with bilingual fields and ordering |
 | **Jobs** | Open positions (draft / open / closed, closing date, company, department, type) |
 | **Applications** | CVs received through the apply form: download, mark read, delete |
 | **Messages** | Contact form submissions |
-| **Settings** | Main phone, public email, default SEO title/description/share image, social profiles |
-| **Account** | Name, email, password |
+| **SEO & Tracking** | Default title/description/share image, site address, tracking codes |
+| **Redirects** | 301, 302, 307, 308 and 410 (deleted), from any address to a page of the site or another site |
+| **Accounts** | Dashboard accounts and their roles |
+| **Settings** | Logo, tab icon (favicon), main phone, public email, social profiles |
+| **Account** | Own name, email, password; a writer's photo and bio |
+
+**Roles** (`src/lib/roles.ts`, checked on the server by `requireUser()` in every page, action and admin route):
+
+| Role | Can |
+|---|---|
+| Admin | Everything. The only role that creates accounts, and manages redirects, settings and tracking codes |
+| Editor | Site content and images, page SEO, companies, partners, timeline, offices, departments, jobs. No access to articles |
+| Writer | Their own articles only, published directly. Has a public page at `/authors/<name>`; after a rename the former address redirects to the new one |
+| Inbox | Applications (CVs) and messages only |
+
+An article needs an author (an active writer) to be published; drafts do not. Articles published
+before authors existed stay online without one, and need one the next time they are saved as published.
+
+**Redirects** run in `src/proxy.ts` from a copy kept in memory, re-read every 30 seconds
+(`src/lib/redirects.ts`). A change applies at once on the server that saved it. If the database
+is unreachable, the site keeps working without them. An address can be a full link or a path; without
+a language (`/news/old`) it covers both `/en/news/old` and `/ar/news/old`.
 
 Changes are live immediately: public pages read through a cache tagged per model, and each
 save expires the relevant tags (`updateTag`).
@@ -175,18 +196,22 @@ and read it with `getPageImages()`.
 - **CVs** (careers): PDF/DOC/DOCX, max 5 MB, checked by extension, size **and file signature**.
   Stored in `UPLOAD_DIR/private/cv/…` with random names. The public `/uploads` route refuses
   anything under `private/`; CVs are only downloadable through
-  `/api/admin/applications/[id]/cv`, which requires an admin session and always sends the file
+  `/api/admin/applications/[id]/cv`, which requires an Admin or Inbox account and always sends the file
   as an attachment. Deleting an application deletes its file.
 
 ## 7. SEO
 
 - `generateMetadata` on every page: title, description, canonical, `alternates.languages`
   (hreflang `en`, `ar`, `x-default`), Open Graph and Twitter cards.
-- Per-post and per-job SEO title/description/image from the dashboard; site-wide defaults in *Settings*.
-- `/sitemap.xml` (from the database, refreshed hourly and on every edit) lists every page, company, published post
-  and open job in both languages with hreflang alternates. `/robots.txt` blocks `/admin`, `/api`
-  and search pages.
-- JSON-LD: `Organization` (all pages), `NewsArticle` (posts), `JobPosting` (open jobs).
+- Per-post and per-job meta title (60 characters) and description (160) from the dashboard; site-wide defaults in *SEO & Tracking*.
+- `/sitemap.xml` (from the database, refreshed hourly and on every edit) lists every page, published post,
+  open job and author with articles, in both languages with hreflang alternates, without redirected addresses.
+- An article cannot be dated before today. With a later date it is *Scheduled*: it appears on the site by itself on
+  that day (from midnight in Damascus, within a few minutes).
+- `/robots.txt` is written in `src/app/robots.ts`; its sitemap line follows the site address.
+- JSON-LD (`src/lib/schema.ts`): `Organization` and `WebSite` (all pages), page type and `BreadcrumbList`,
+  `NewsArticle` with its author (posts), `ProfilePage` (authors), `JobPosting` (open jobs), offices (Contact).
+- Articles get a table of contents from their H2 headings when there are at least two (`src/lib/article.ts`).
 - The language switcher follows each page's hreflang link, so it lands on the translated slug.
 
 ## 8. Running with Docker
@@ -346,6 +371,9 @@ git pull
 sh deploy/deploy.sh               # migrations run during the build
 docker image prune -f
 ```
+
+Back up the database first (see above). Migrations must run **before** the new code: the script does this,
+but a host without a migration step (e.g. Vercel) needs `npx prisma migrate deploy` run by hand first.
 
 ### Useful commands
 

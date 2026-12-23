@@ -1,9 +1,10 @@
 import "server-only";
 import fs from "node:fs/promises";
-import path from "node:path";
 import nodemailer, { type Transporter } from "nodemailer";
 import type Mail from "nodemailer/lib/mailer";
 import sharp from "sharp";
+import { getSettings } from "@/lib/data";
+import { publicImageFile } from "@/lib/uploads";
 
 /**
  * Outgoing mail over SMTP. Configure with SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS
@@ -44,16 +45,23 @@ export async function sendMail(message: Mail.Options): Promise<boolean> {
 
 /** The brand logo as an inline PNG attachment (WebP is not shown by every mail client). */
 export const LOGO_CID = "brinji-logo@brinji";
-let logoPng: Promise<Buffer | null> | undefined;
+let logoPng: { src: string; png: Promise<Buffer | null> } | undefined;
 
 export async function logoAttachment(): Promise<Mail.Attachment | null> {
-  logoPng ??= fs
-    .readFile(path.join(/*turbopackIgnore: true*/ process.cwd(), "public/images/brand/brinji-logo.webp"))
-    .then((buf) => sharp(buf).resize({ width: 320 }).png().toBuffer())
-    .catch((err) => {
-      console.error("[mail] logo unavailable", err);
-      return null;
-    });
-  const content = await logoPng;
+  const { src } = (await getSettings()).logo;
+  if (logoPng?.src !== src) {
+    const file = publicImageFile(src);
+    const png = file
+      ? fs
+          .readFile(/*turbopackIgnore: true*/ file)
+          .then((buf) => sharp(buf).resize({ width: 320 }).png().toBuffer())
+          .catch((err) => {
+            console.error("[mail] logo unavailable", err);
+            return null;
+          })
+      : Promise.resolve(null);
+    logoPng = { src, png };
+  }
+  const content = await logoPng.png;
   return content ? { filename: "brinji-logo.png", content, cid: LOGO_CID, contentType: "image/png" } : null;
 }

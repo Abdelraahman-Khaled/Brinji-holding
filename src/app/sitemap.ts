@@ -1,18 +1,21 @@
 import type { MetadataRoute } from "next";
 import { locales, routing, type Locale } from "@/i18n/routing";
 import { legalPages } from "@/content/pages";
-import { getSiteUrl, getSitemapEntries } from "@/lib/data";
+import { getRedirectedPaths, getSiteUrl, getSitemapEntries } from "@/lib/data";
 import { languageAlternates, localeUrl } from "@/lib/seo";
+import { matchRedirect } from "@/lib/redirect-path";
 import { ROUTES } from "@/lib/site";
 import type { Localized } from "@/content/types";
 
 type Entry = MetadataRoute.Sitemap[number];
 
-/** One <url> per locale, each listing every language version (hreflang). */
-function makeEntries(base: string) {
+/** One <url> per locale, each listing every language version (hreflang), without the redirected addresses. */
+function makeEntries(base: string, redirected: ReadonlyMap<string, true>) {
   return (paths: Localized, opts: Omit<Entry, "url" | "alternates"> = {}): Entry[] => {
-    const { languages } = languageAlternates(paths, base);
-    return locales.map((locale) => ({ url: localeUrl(locale, paths[locale], base), alternates: { languages }, ...opts }));
+    const shown = locales.filter((l) => !matchRedirect(`/${l}${paths[l]}`, redirected));
+    const urls = new Set(shown.map((l) => localeUrl(l, paths[l], base)));
+    const languages = Object.fromEntries(Object.entries(languageAlternates(paths, base).languages).filter(([, url]) => urls.has(url)));
+    return shown.map((locale) => ({ url: localeUrl(locale, paths[locale], base), alternates: { languages }, ...opts }));
   };
 }
 
@@ -26,8 +29,8 @@ function complete(slugs: Partial<Localized>): Localized | null {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [{ posts, jobs }, base] = await Promise.all([getSitemapEntries(), getSiteUrl()]); // request-time (reads the database)
-  const entries = makeEntries(base);
+  const [{ posts, jobs, authors }, base, redirected] = await Promise.all([getSitemapEntries(), getSiteUrl(), getRedirectedPaths()]); // request-time (reads the database)
+  const entries = makeEntries(base, new Map(redirected.map((path) => [path, true])));
 
   const staticPages: Entry[] = [
     ...entries(same(ROUTES.home), { changeFrequency: "weekly", priority: 1 }),
@@ -56,5 +59,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return entries(paths, { lastModified: j.updatedAt, changeFrequency: "weekly", priority: 0.7 });
   });
 
-  return [...staticPages, ...postPages, ...jobPages];
+  const authorPages = authors.flatMap((a) =>
+    entries(same(`${ROUTES.authors}/${a.slug}`), { lastModified: a.updatedAt, changeFrequency: "monthly", priority: 0.4 }),
+  );
+
+  return [...staticPages, ...postPages, ...jobPages, ...authorPages];
 }

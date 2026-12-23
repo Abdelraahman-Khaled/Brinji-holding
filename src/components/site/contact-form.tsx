@@ -8,6 +8,7 @@ import { useForm, type FieldError } from "react-hook-form";
 import { CONTACT_TOPICS, contactSchema, type ContactInput, type ContactTopic } from "@/lib/validations/contact";
 import { cn } from "@/lib/utils";
 import { submitContact } from "@/server/actions/site";
+import { useTurnstile } from "./turnstile";
 
 const fieldClass =
   "peer block w-full border-0 border-b border-primary bg-transparent px-1 py-3 text-14 text-teal-dark placeholder:text-gray-mid focus:border-b-2 focus:outline-none aria-invalid:border-destructive md:text-18 lg:h-d-86 lg:border-b-2 lg:px-0 lg:pt-d-42 lg:pb-d-12 lg:text-25 lg:leading-d-30";
@@ -18,6 +19,7 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
   const locale = useLocale();
   const [sent, setSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const { attach, getToken, renew } = useTurnstile();
 
   const {
     register,
@@ -33,8 +35,10 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
 
   async function onSubmit(values: ContactInput) {
     setFormError(null);
+    const proof = getToken();
+    if (proof === null) return setFormError(t("errors.captcha"));
     try {
-      const result = await submitContact(values, locale);
+      const result = await submitContact(values, locale, proof);
       if (result.ok) {
         setSent(true);
         reset();
@@ -44,10 +48,11 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
       for (const [field, message] of Object.entries(result.fieldErrors ?? {})) {
         setError(field as keyof ContactInput, { message });
       }
-      setFormError(t(result.error === "rateLimited" ? "errors.rateLimited" : "errors.generic"));
+      setFormError(t(result.error === "rateLimited" || result.error === "captcha" ? `errors.${result.error}` : "errors.generic"));
     } catch {
       setFormError(t("errors.generic"));
     }
+    renew();
   }
 
   const error = (field?: FieldError) =>
@@ -144,6 +149,8 @@ export function ContactForm({ defaultTopic, page }: { defaultTopic?: ContactTopi
               />
               {error(errors.message)}
             </div>
+
+            <div ref={attach} className="empty:-mt-5 lg:mt-d-35 lg:empty:mt-0" />
 
             {formError ? (
               <p role="alert" className="text-14 text-destructive">

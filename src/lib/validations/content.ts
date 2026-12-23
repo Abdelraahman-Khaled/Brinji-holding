@@ -12,6 +12,8 @@ import {
   slugSchema,
   COUNTRIES,
 } from "./common";
+import { FAQ_MAX } from "@/lib/faq";
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/meta-limits";
 import { META_FIELDS, type MetaKey } from "@/lib/site-meta";
 import { SEO_PAGE_IDS } from "@/content/page-seo";
 
@@ -20,23 +22,37 @@ import { SEO_PAGE_IDS } from "@/content/page-seo";
  * ------------------------------------------------------------------------- */
 export const POST_STATUSES = ["DRAFT", "PUBLISHED"] as const;
 
+/** Optional. An entry left completely empty is dropped when saving */
+const faqSchema = z
+  .array(z.object({ question: optionalText(300), answer: optionalText(2000) }))
+  .max(FAQ_MAX, { error: `At most ${FAQ_MAX} questions` })
+  .superRefine((items, ctx) =>
+    items.forEach((item, i) => {
+      if (item.question && !item.answer) ctx.addIssue({ code: "custom", path: [i, "answer"], message: "Write the answer, or remove the question" });
+      if (item.answer && !item.question) ctx.addIssue({ code: "custom", path: [i, "question"], message: "Write the question, or remove the answer" });
+    }),
+  );
+
 export const postTranslationSchema = z.object({
   slug: slugSchema,
   title: requiredText(200, "Title"),
-  excerpt: requiredText(600, "Excerpt"),
+  excerpt: requiredText(600, "Description"),
   contentHtml: z
     .string()
     .max(300_000, { error: "Content is too long" })
     .refine((v) => v.replace(/<[^>]*>/g, "").trim().length > 0 || /<img/i.test(v), { error: "Content is required" }),
   /** ProseMirror JSON, serialised on the client (kept for re-editing) */
   contentJson: z.string().max(2_000_000).optional(),
-  seoTitle: optionalText(70),
-  seoDescription: optionalText(170),
+  seoTitle: optionalText(META_TITLE_MAX),
+  seoDescription: optionalText(META_DESCRIPTION_MAX),
+  faq: faqSchema,
 });
 
 export const postSchema = z.object({
+  /** User id of a writer. Required to publish; ignored for writers, who always sign their own posts */
+  authorId: z.string().max(40),
   status: z.enum(POST_STATUSES),
-  /** yyyy-mm-dd; empty = now when publishing */
+  /** yyyy-mm-dd; empty = now when publishing. Not before today (checked in savePost) */
   publishedAt: z
     .string()
     .trim()
@@ -46,6 +62,8 @@ export const postSchema = z.object({
   coverId: mediaIdSchema,
   ogImageId: mediaIdSchema,
   translations: localized(postTranslationSchema),
+}).superRefine((v, ctx) => {
+  if (v.status === "PUBLISHED" && !v.authorId) ctx.addIssue({ code: "custom", path: ["authorId"], message: "Choose a writer before publishing" });
 });
 export type PostInput = z.input<typeof postSchema>;
 
@@ -146,6 +164,9 @@ export const settingsSchema = z.object({
     x: optionalUrl,
     youtube: optionalUrl,
   }),
+  /** "" = the original one */
+  logoId: mediaIdSchema,
+  faviconId: mediaIdSchema,
 });
 export type SettingsInput = z.input<typeof settingsSchema>;
 
@@ -202,8 +223,8 @@ const seoLocalized = (max: number) => z.object({ en: seoText(max), ar: seoText(m
 
 export const pageSeoSchema = z.object({
   page: z.enum(SEO_PAGE_IDS),
-  title: seoLocalized(120),
-  description: seoLocalized(320),
+  title: seoLocalized(META_TITLE_MAX),
+  description: seoLocalized(META_DESCRIPTION_MAX),
   keywords: seoLocalized(500),
   headerTag: z.string().max(20_000, { error: "Too long" }),
   bodyTag: z.string().max(20_000, { error: "Too long" }),

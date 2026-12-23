@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { PartnerForm } from "../partner-form";
 
 export const metadata: Metadata = { title: "New partner" };
 
 export default async function NewPartnerPage() {
-  await requireAdmin();
+  await requireUser("content");
   const companies = await prisma.company.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true } });
   return (
     <>

@@ -1,6 +1,6 @@
 import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 function createClient() {
   // On Vercel, prefer the pooled URL from the Prisma Postgres integration: many short-lived serverless
@@ -21,11 +21,17 @@ function createClient() {
   });
 }
 
-// One client per process, reused across hot reloads in development
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+/** The tables and columns this build knows. In development they change under a running server after `prisma generate` */
+const SCHEMA = process.env.NODE_ENV === "production" ? "" : JSON.stringify(Object.entries(Prisma).filter(([name]) => name.endsWith("ScalarFieldEnum")));
+
+// One client per process, reused across hot reloads in development until the schema changes
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient; prismaSchema?: string };
 
 function getClient(): PrismaClient {
-  if (!globalForPrisma.prisma) globalForPrisma.prisma = createClient();
+  if (!globalForPrisma.prisma || globalForPrisma.prismaSchema !== SCHEMA) {
+    globalForPrisma.prisma = createClient(); // the old one closes its idle connections by itself
+    globalForPrisma.prismaSchema = SCHEMA;
+  }
   return globalForPrisma.prisma;
 }
 

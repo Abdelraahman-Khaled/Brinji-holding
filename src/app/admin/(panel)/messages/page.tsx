@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ const TOPICS: Record<string, string> = {
 };
 
 export default async function MessagesPage({ searchParams }: PageProps<"/admin/messages">) {
-  await requireAdmin();
+  await requireUser("inbox");
   const sp = await searchParams;
   const unreadOnly = sp.filter === "unread";
   const messages = await prisma.contactMessage.findMany({

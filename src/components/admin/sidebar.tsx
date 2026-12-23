@@ -6,15 +6,18 @@ import { ExternalLink, Menu } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { Role } from "@/generated/prisma/enums";
+import { can } from "@/lib/roles";
 import { ADMIN_NAV } from "./nav";
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+  const sections = ADMIN_NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.permission || can(role, i.permission)) })).filter((s) => s.items.length);
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
     <nav aria-label="Dashboard" className="flex flex-col gap-6 px-3 py-6">
-      {ADMIN_NAV.map((section) => (
+      {sections.map((section) => (
         <div key={section.title}>
           <p className="px-3 pb-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-white/45">{section.title}</p>
           <ul className="flex flex-col gap-0.5">
@@ -63,16 +66,16 @@ function Brand() {
   );
 }
 
-export function AdminSidebar() {
+export function AdminSidebar({ role }: { role: Role }) {
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto bg-teal-dark lg:block">
       <Brand />
-      <NavLinks />
+      <NavLinks role={role} />
     </aside>
   );
 }
 
-export function AdminMobileNav() {
+export function AdminMobileNav({ role }: { role: Role }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -82,7 +85,7 @@ export function AdminMobileNav() {
       <SheetContent side="left" className="w-72 overflow-y-auto border-0 bg-teal-dark p-0 text-white">
         <SheetTitle className="sr-only">Dashboard menu</SheetTitle>
         <Brand />
-        <NavLinks onNavigate={() => setOpen(false)} />
+        <NavLinks role={role} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

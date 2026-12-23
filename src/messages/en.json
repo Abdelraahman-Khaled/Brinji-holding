@@ -37,7 +37,14 @@
     "share": "Share",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {page} of {total}"
+    "page": "Page {page} of {total}",
+    "home": "Home",
+    "toc": "In this article",
+    "faq": "Frequently asked questions"
+  },
+  "author": {
+    "articlesBy": "Articles by {name}",
+    "noArticles": "No articles yet."
   },
   "countries": {
     "syria": "Syria",
@@ -90,6 +97,7 @@
         "cvRequired": "Please attach your CV",
         "cvType": "Use a PDF, DOC or DOCX file",
         "cvSize": "The file must be 5 MB or smaller",
+        "captcha": "Please confirm you are not a robot, then send again.",
         "rateLimited": "Too many applications from your connection. Please try again later.",
         "closed": "This position is no longer accepting applications.",
         "generic": "Your application could not be sent. Please try again.",
@@ -138,6 +146,7 @@
       "tooShort": "Please add a little more detail",
       "tooLong": "This is too long",
       "topic": "Please choose a topic",
+      "captcha": "Please confirm you are not a robot, then send again.",
       "rateLimited": "Too many messages from your connection. Please try again in a few minutes.",
       "generic": "Your message could not be sent. Please try again."
     }

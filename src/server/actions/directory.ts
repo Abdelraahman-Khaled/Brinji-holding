@@ -6,7 +6,7 @@
  */
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { sanitizePlain } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import {
@@ -28,7 +28,7 @@ type Saved = ActionResult<{ id: string }>;
 
 /* ---------------------------------------------------------------- Companies */
 export async function saveCompany(id: string | null, input: CompanyInput): Promise<Saved> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = companySchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { translations, ...d } = parsed.data;
@@ -67,7 +67,7 @@ export async function saveCompany(id: string | null, input: CompanyInput): Promi
 }
 
 export async function deleteCompany(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.company.delete({ where: { id } });
   } catch (err) {
@@ -79,7 +79,7 @@ export async function deleteCompany(id: string): Promise<ActionResult> {
 
 /* ----------------------------------------------------------------- Partners */
 export async function savePartner(id: string | null, input: PartnerInput): Promise<Saved> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = partnerSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { translations, companyIds, ...d } = parsed.data;
@@ -116,7 +116,7 @@ export async function savePartner(id: string | null, input: PartnerInput): Promi
 }
 
 export async function deletePartner(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.partner.delete({ where: { id } });
   } catch (err) {
@@ -128,7 +128,7 @@ export async function deletePartner(id: string): Promise<ActionResult> {
 
 /* ----------------------------------------------------------------- Timeline */
 export async function saveTimelineEvent(id: string | null, input: TimelineInput): Promise<Saved> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = timelineSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { translations, ...base } = parsed.data;
@@ -155,7 +155,7 @@ export async function saveTimelineEvent(id: string | null, input: TimelineInput)
 }
 
 export async function deleteTimelineEvent(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.timelineEvent.delete({ where: { id } });
   } catch (err) {
@@ -167,7 +167,7 @@ export async function deleteTimelineEvent(id: string): Promise<ActionResult> {
 
 /* ------------------------------------------------------------------ Offices */
 export async function saveOffice(id: string | null, input: OfficeInput): Promise<Saved> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = officeSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { translations, ...d } = parsed.data;
@@ -193,7 +193,7 @@ export async function saveOffice(id: string | null, input: OfficeInput): Promise
 }
 
 export async function deleteOffice(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.office.delete({ where: { id } });
   } catch (err) {
@@ -205,7 +205,7 @@ export async function deleteOffice(id: string): Promise<ActionResult> {
 
 /* -------------------------------------------------------------- Departments */
 export async function saveDepartment(id: string | null, input: DepartmentInput): Promise<Saved> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = departmentSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { translations, slug } = parsed.data;
@@ -232,7 +232,7 @@ export async function saveDepartment(id: string | null, input: DepartmentInput):
 }
 
 export async function deleteDepartment(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.department.delete({ where: { id } });
   } catch (err) {
@@ -253,7 +253,7 @@ const ORDER_TAGS = {
 
 /** Drag-and-drop: the full list of ids in their new order */
 export async function reorderItems(model: keyof typeof ORDER_TAGS, ids: string[]): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   if (!(model in ORDER_TAGS) || !Array.isArray(ids) || ids.some((id) => typeof id !== "string")) return { ok: false, error: "Invalid request." };
   const ok = await setOrder(model, ids);
   if (!ok) return { ok: false, error: "The list changed in the meantime. Reload the page and try again." };

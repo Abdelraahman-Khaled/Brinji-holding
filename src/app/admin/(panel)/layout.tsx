@@ -1,16 +1,24 @@
 import { Suspense } from "react";
 import { AdminMobileNav, AdminSidebar } from "@/components/admin/sidebar";
 import { UserMenu } from "@/components/admin/user-menu";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
+
+async function Sidebar() {
+  return <AdminSidebar role={(await requireUser()).role} />;
+}
+
+async function MobileNav() {
+  return <AdminMobileNav role={(await requireUser()).role} />;
+}
 
 async function CurrentUser() {
-  const user = await requireAdmin();
-  return <UserMenu name={user.name} email={user.email} />;
+  const user = await requireUser();
+  return <UserMenu name={user.name} email={user.email} role={user.role} />;
 }
 
 /** Authenticated content: the session check runs before any page renders. */
 async function Gate({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  await requireUser();
   return <>{children}</>;
 }
 
@@ -27,12 +35,12 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="flex min-h-dvh">
       <Suspense fallback={<div className="hidden w-64 shrink-0 bg-teal-dark lg:block" />}>
-        <AdminSidebar />
+        <Sidebar />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-black/5 bg-white px-4 lg:px-8">
           <Suspense fallback={<span className="size-5 lg:hidden" />}>
-            <AdminMobileNav />
+            <MobileNav />
           </Suspense>
           <div className="ms-auto">
             <Suspense fallback={<span className="block size-9 rounded-full bg-black/5" />}>

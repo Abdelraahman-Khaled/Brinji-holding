@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { FormProvider } from "react-hook-form";
 import { useActionForm } from "@/components/admin/use-action-form";
 import { FormSection, LOCALE_META, RichTextField, SelectField, SlugField, TextField, type AdminLocale } from "@/components/admin/fields";
+import { TranslationPreview, type PreviewSite } from "@/components/admin/google-preview";
 import { DeleteButton, SaveBar } from "@/components/admin/controls";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { jobSchema, type JobInput } from "@/lib/validations/careers";
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/meta-limits";
 import { deleteJob, saveJob } from "@/server/actions/careers";
 
 const TYPES = [
@@ -24,12 +26,14 @@ export function JobForm({
   defaultValues,
   companies,
   departments,
+  site,
   publicSlugs,
 }: {
   id: string | null;
   defaultValues: JobInput;
   companies: { value: string; label: string }[];
   departments: { value: string; label: string }[];
+  site: PreviewSite;
   publicSlugs?: { en: string; ar: string } | null;
 }) {
   const router = useRouter();
@@ -66,11 +70,12 @@ export function JobForm({
                     </div>
                     <SlugField<JobInput> name={`${t}.slug`} source={`${t}.title`} dir={dir} prefix={`/${locale}/careers/…`} />
                     <TextField<JobInput> name={`${t}.summary`} label="Summary" textarea rows={2} dir={dir} maxLength={400} hint="One or two sentences shown under the title." />
-                    <RichTextField<JobInput> name={`${t}.descriptionHtml`} jsonName={`${t}.descriptionJson`} label="Description" dir={dir} />
+                    <RichTextField<JobInput> name={`${t}.descriptionHtml`} jsonName={`${t}.descriptionJson`} altSource={`${t}.title`} label="Description" dir={dir} />
                   </FormSection>
                   <FormSection title={`SEO · ${LOCALE_META[locale].label}`} description="Leave empty to use the title and summary.">
-                    <TextField<JobInput> name={`${t}.seoTitle`} label="Meta title" dir={dir} maxLength={70} />
-                    <TextField<JobInput> name={`${t}.seoDescription`} label="Meta description" textarea rows={2} dir={dir} maxLength={170} />
+                    <TextField<JobInput> name={`${t}.seoTitle`} label="Meta title" dir={dir} maxLength={META_TITLE_MAX} strict />
+                    <TextField<JobInput> name={`${t}.seoDescription`} label="Meta description" textarea rows={2} dir={dir} maxLength={META_DESCRIPTION_MAX} strict />
+                    <TranslationPreview locale={locale} site={site} basePath="/careers" summaryField="summary" titleLabel="the job title" summaryLabel="the summary" />
                   </FormSection>
                 </TabsContent>
               );

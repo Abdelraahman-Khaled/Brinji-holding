@@ -7,7 +7,7 @@ import sanitizeHtml from "sanitize-html";
  */
 const OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
-    "p", "br", "hr", "h1", "h2", "h3", "h4", "strong", "b", "em", "i", "u", "s", "a",
+    "p", "br", "hr", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "u", "s", "a",
     "ul", "ol", "li", "blockquote", "img", "figure", "figcaption", "span",
     "mark", "sub", "sup", "pre", "code",
     "table", "colgroup", "col", "thead", "tbody", "tr", "th", "td",
@@ -47,6 +47,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
       const out: sanitizeHtml.Attributes = external ? { href, target: "_blank", rel: "noopener noreferrer" } : { href };
       return { tagName, attribs: out };
     },
+    // One H1 per page: the title
+    h1: "h2",
     b: "strong",
     i: "em",
   },

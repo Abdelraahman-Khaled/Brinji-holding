@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ const STATUS: Record<string, { label: string; variant: "default" | "secondary" |
 };
 
 export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs">) {
-  await requireAdmin();
+  await requireUser("content");
   const sp = await searchParams;
   const status = sp.status === "PUBLISHED" || sp.status === "DRAFT" || sp.status === "CLOSED" ? sp.status : undefined;
   const jobs = await prisma.job.findMany({

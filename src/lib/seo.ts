@@ -16,6 +16,9 @@ interface BuildMetadataInput {
   image?: ImageName | SiteImage | null;
   type?: "website" | "article";
   publishedTime?: string;
+  modifiedTime?: string;
+  /** Article author, for <meta name="author"> */
+  author?: string;
   noIndex?: boolean;
   keywords?: string[];
 }
@@ -49,6 +52,13 @@ export function languageAlternates(path: string | Localized, base: string) {
   return { paths, languages };
 }
 
+/** Tab icons for the root layouts. The version makes browsers fetch a newly chosen icon. */
+export async function siteIcons(): Promise<Metadata["icons"]> {
+  const { version } = (await getSettings()).favicon;
+  const icon = (size: number) => ({ url: `/site-icon/${size}.png?v=${version}`, type: "image/png", sizes: `${size}x${size}` });
+  return { icon: [icon(48), icon(192)], apple: [icon(180)] };
+}
+
 /** Share image: the page's own, else the site-wide Default OG Image, else the branded default; always a JPEG/PNG URL (see shareImage). */
 function resolveImage(image: ImageName | SiteImage | null | undefined, siteDefault: SiteImage | null): SiteImage {
   if (!image) return siteDefault ? shareImage(siteDefault) : OG.default;
@@ -64,6 +74,8 @@ export async function buildMetadata({
   image,
   type = "website",
   publishedTime,
+  modifiedTime,
+  author,
   noIndex,
   keywords,
 }: BuildMetadataInput): Promise<Metadata> {
@@ -76,6 +88,7 @@ export async function buildMetadata({
   return {
     ...(title ? { title: absoluteTitle ? { absolute: title } : title } : {}),
     description,
+    ...(author ? { authors: [{ name: author }] } : {}),
     ...(keywords?.length ? { keywords } : {}),
     alternates: { canonical, languages },
     openGraph: {
@@ -86,7 +99,7 @@ export async function buildMetadata({
       locale: localeTags[locale].og,
       alternateLocale: locales.filter((l) => l !== locale).map((l) => localeTags[l].og),
       images: [{ url: og.src, width: og.width, height: og.height, alt: og.alt ?? title }],
-      ...(publishedTime ? { publishedTime } : {}),
+      ...(publishedTime ? { publishedTime, modifiedTime } : {}),
     },
     twitter: { card: "summary_large_image", title, description, images: [og.src] },
     ...(noIndex ? { robots: { index: false, follow: true } } : {}),

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
-import { byLocale } from "@/server/admin-data";
+import { byLocale, previewSite } from "@/server/admin-data";
 import { JobForm } from "../job-form";
 
 export const metadata: Metadata = { title: "Job" };
@@ -17,12 +17,13 @@ async function nextRefCode() {
 }
 
 export default async function JobPage({ params }: PageProps<"/admin/jobs/[id]">) {
-  await requireAdmin();
+  await requireUser("content");
   const { id } = await params;
   const back = { href: "/admin/jobs", label: "Jobs" };
-  const [companies, departments] = await Promise.all([
+  const [companies, departments, site] = await Promise.all([
     prisma.company.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true } }),
     prisma.department.findMany({ orderBy: { order: "asc" }, include: { translations: { where: { locale: "en" }, select: { name: true } } } }),
+    previewSite(),
   ]);
   const companyOptions = companies.map((c) => ({ value: c.id, label: c.name }));
   const departmentOptions = departments.map((d) => ({ value: d.id, label: d.translations[0]?.name ?? d.slug }));
@@ -33,6 +34,7 @@ export default async function JobPage({ params }: PageProps<"/admin/jobs/[id]">)
         <PageHeader title="New job" back={back} />
         <JobForm
           id={null}
+          site={site}
           companies={companyOptions}
           departments={departmentOptions}
           defaultValues={{
@@ -60,6 +62,7 @@ export default async function JobPage({ params }: PageProps<"/admin/jobs/[id]">)
       <PageHeader title={t.en.title || job.refCode} description={job.refCode} back={back} />
       <JobForm
         id={job.id}
+        site={site}
         companies={companyOptions}
         departments={departmentOptions}
         publicSlugs={job.status !== "DRAFT" ? { en: t.en.slug, ar: t.ar.slug } : null}

@@ -1,7 +1,6 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import sharp from "sharp";
-import { resolveUploadPath } from "@/lib/uploads";
+import { publicImageFile } from "@/lib/uploads";
 
 /**
  * Social share version of an image: /og/<source path>.jpg → 1200×630 JPEG.
@@ -10,21 +9,12 @@ import { resolveUploadPath } from "@/lib/uploads";
  * WhatsApp and LinkedIn do not reliably show WebP/AVIF previews, so posts, jobs and company pages
  * share their image through here. Only public images are served (never /uploads/private).
  */
-const PUBLIC_DIR = path.join(process.cwd(), "public");
-
 function resolveSource(segments: string[]): string | null {
   const joined = segments.join("/");
   if (!joined.endsWith(".jpg")) return null;
   const source = "/" + joined.slice(0, -".jpg".length);
   if (!/\.(webp|avif|png|jpe?g)$/i.test(source)) return null;
-  if (source.startsWith("/uploads/")) return resolveUploadPath(source);
-  if (source.startsWith("/images/")) {
-    const relative = decodeURIComponent(source.slice(1));
-    if (relative.split("/").some((seg) => seg === ".." || seg === "" || seg.startsWith("."))) return null;
-    const full = path.resolve(/*turbopackIgnore: true*/ PUBLIC_DIR, relative);
-    return full.startsWith(path.join(PUBLIC_DIR, "images") + path.sep) ? full : null;
-  }
-  return null;
+  return publicImageFile(source);
 }
 
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {

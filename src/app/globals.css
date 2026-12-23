@@ -232,7 +232,9 @@ html[lang="ar"] {
   color: var(--brand-gray-text);
   font-size: var(--text-18);
   line-height: 1.75;
+  /* a heading opened from the table of contents stops below the sticky navigation bar */
   & h2 {
+    scroll-margin-top: 6rem;
     font-size: var(--text-34);
     margin-top: 2.5rem;
     margin-bottom: 1rem;
@@ -279,6 +281,23 @@ html[lang="ar"] {
     font-weight: 700;
     margin-top: 1.5rem;
     margin-bottom: 0.5rem;
+  }
+  & h5 {
+    font-size: var(--text-19);
+    font-weight: 700;
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+  & h6 {
+    font-size: var(--text-17);
+    font-weight: 700;
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+  @media (width >= 64rem) {
+    & h2 {
+      scroll-margin-top: calc(var(--u) * 143 + 2rem);
+    }
   }
   & mark {
     background-color: color-mix(in srgb, var(--brand-primary) 25%, transparent);
@@ -431,8 +450,8 @@ html[lang="ar"] :is(input, select) {
     padding-bottom: calc(var(--u) * 18);
   }
 }
-html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]),
-html[lang="ar"] :is(h1, h2, h3, h4):not([data-keep-leading]) * {
+html[lang="ar"] :is(h1, h2, h3, h4, h5, h6):not([data-keep-leading]),
+html[lang="ar"] :is(h1, h2, h3, h4, h5, h6):not([data-keep-leading]) * {
   line-height: 1.35;
 }
 /* short labels and links that wrap (stat labels, card links) */

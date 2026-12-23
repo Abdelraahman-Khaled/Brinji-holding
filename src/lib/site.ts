@@ -14,11 +14,13 @@ export const ROUTES = {
   careers: "/careers",
   contact: "/contact",
   search: "/search",
+  /** + "/<slug>": a writer's public page (there is no list of writers) */
+  authors: "/authors",
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;
 
-export const NAV_ITEMS: { key: Exclude<RouteKey, "home" | "search">; href: string }[] = [
+export const NAV_ITEMS: { key: Exclude<RouteKey, "home" | "search" | "authors">; href: string }[] = [
   { key: "holding", href: ROUTES.holding },
   { key: "businesses", href: ROUTES.businesses },
   { key: "partners", href: ROUTES.partners },

@@ -3,13 +3,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { countryLabel, formatAdminDate } from "@/server/admin-data";
+import { onSite, POST_STATE_BADGE, postState, scheduled } from "@/lib/publish-date";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "News & Media" };
@@ -17,18 +18,22 @@ export const metadata: Metadata = { title: "News & Media" };
 const FILTERS = [
   { value: "", label: "All" },
   { value: "PUBLISHED", label: "Published" },
+  { value: "SCHEDULED", label: "Scheduled" },
   { value: "DRAFT", label: "Drafts" },
 ] as const;
 
+const whereStatus = { PUBLISHED: onSite, SCHEDULED: scheduled, DRAFT: () => ({ status: "DRAFT" as const }) };
+
 export default async function PostsPage({ searchParams }: PageProps<"/admin/posts">) {
-  await requireAdmin();
+  const user = await requireUser("posts");
   const sp = await searchParams;
-  const status = sp.status === "PUBLISHED" || sp.status === "DRAFT" ? sp.status : undefined;
+  const status = sp.status === "PUBLISHED" || sp.status === "SCHEDULED" || sp.status === "DRAFT" ? sp.status : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
 
   const posts = await prisma.post.findMany({
     where: {
-      ...(status ? { status } : {}),
+      ...(user.role === "WRITER" ? { authorId: user.id } : {}),
+      ...(status ? whereStatus[status]() : {}),
       ...(q ? { translations: { some: { title: { contains: q, mode: "insensitive" } } } } : {}),
     },
     orderBy: [{ updatedAt: "desc" }],
@@ -37,6 +42,7 @@ export default async function PostsPage({ searchParams }: PageProps<"/admin/post
       translations: { select: { locale: true, title: true, slug: true } },
       cover: { select: { path: true } },
       company: { select: { name: true } },
+      author: { select: { name: true } },
     },
   });
 
@@ -44,7 +50,7 @@ export default async function PostsPage({ searchParams }: PageProps<"/admin/post
     <>
       <PageHeader
         title="News & Media"
-        description="Blog posts in English and Arabic. Drafts are never shown on the website."
+        description="Blog posts in English and Arabic. Drafts are never shown on the website; scheduled posts appear on their publish date."
         actions={
           <Button asChild>
             <Link href="/admin/posts/new">
@@ -84,16 +90,18 @@ export default async function PostsPage({ searchParams }: PageProps<"/admin/post
               <TableRow>
                 <TableHead className="w-20">Cover</TableHead>
                 <TableHead>Title</TableHead>
+                <TableHead>Author</TableHead>
                 <TableHead>Company</TableHead>
                 <TableHead>Country</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Published</TableHead>
+                <TableHead>Publish date</TableHead>
                 <TableHead>Updated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {posts.map((p) => {
                 const en = p.translations.find((t) => t.locale === "en");
+                const state = POST_STATE_BADGE[postState(p)];
                 const ar = p.translations.find((t) => t.locale === "ar");
                 return (
                   <TableRow key={p.id}>
@@ -108,10 +116,11 @@ export default async function PostsPage({ searchParams }: PageProps<"/admin/post
                       </Link>
                       <span dir="rtl" className="block truncate text-[0.8125rem] text-gray-text">{ar?.title || "-"}</span>
                     </TableCell>
+                    <TableCell>{p.author?.name ?? "-"}</TableCell>
                     <TableCell>{p.company?.name ?? "-"}</TableCell>
                     <TableCell>{countryLabel(p.country)}</TableCell>
                     <TableCell>
-                      <Badge variant={p.status === "PUBLISHED" ? "default" : "secondary"}>{p.status === "PUBLISHED" ? "Published" : "Draft"}</Badge>
+                      <Badge variant={state.variant}>{state.label}</Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">{formatAdminDate(p.publishedAt)}</TableCell>
                     <TableCell className="whitespace-nowrap">{formatAdminDate(p.updatedAt)}</TableCell>

@@ -37,7 +37,7 @@ async function seedAdmin() {
     return;
   }
   await prisma.user.create({
-    data: { email, name: process.env.ADMIN_NAME || "Site Admin", passwordHash: await bcrypt.hash(password, 12) },
+    data: { email, name: process.env.ADMIN_NAME || "Site Admin", role: "ADMIN", passwordHash: await bcrypt.hash(password, 12) },
   });
   console.log(`✓ admin ${email} created`);
 }

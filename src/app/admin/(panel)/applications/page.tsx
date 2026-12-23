@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ import { ApplicationActions } from "./application-actions";
 export const metadata: Metadata = { title: "Applications" };
 
 export default async function ApplicationsPage({ searchParams }: PageProps<"/admin/applications">) {
-  await requireAdmin();
+  await requireUser("inbox");
   const sp = await searchParams;
   const jobId = typeof sp.job === "string" ? sp.job : undefined;
   const unreadOnly = sp.filter === "unread";

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Check, ImagePlus, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { Check, ImagePlus, Loader2, Search, Trash2, Undo2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -217,6 +217,7 @@ export function MediaPicker({
   aspect = "aspect-video",
   allowClear = true,
   placeholder = "No image selected",
+  original,
 }: {
   value: string;
   initial?: MediaItem | null;
@@ -224,6 +225,8 @@ export function MediaPicker({
   aspect?: string;
   allowClear?: boolean;
   placeholder?: string;
+  /** Address of the image the site uses while none is chosen */
+  original?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<MediaItem | null>(initial ?? null);
@@ -241,6 +244,8 @@ export function MediaPicker({
       >
         {current ? (
           <Image src={current.path} alt={current.altEn ?? ""} fill sizes="400px" className="object-contain p-2" />
+        ) : original ? (
+          <Image src={original} alt="" fill sizes="400px" className="object-contain p-8" />
         ) : (
           <span className="flex flex-col items-center gap-2 text-[0.8125rem]">
             <ImagePlus className="size-6" aria-hidden />
@@ -250,14 +255,14 @@ export function MediaPicker({
       </button>
       <div className="flex gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <ImagePlus /> {current ? "Change" : "Choose"}
+          <ImagePlus /> {current || original ? "Change" : "Choose"}
         </Button>
         {allowClear && current ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
-            <Trash2 /> Remove
+            {original ? <Undo2 /> : <Trash2 />} {original ? "Use the original" : "Remove"}
           </Button>
         ) : null}
-        {current ? <span className="ms-auto self-center text-[0.75rem] text-gray-text">{current.width}×{current.height}</span> : null}
+        {current ? <span className="ms-auto self-center text-[0.75rem] text-gray-text">{current.width}×{current.height}</span> : original ? <span className="ms-auto self-center text-[0.75rem] text-gray-text">Original</span> : null}
       </div>
       {current ? <AltTextEditor key={current.id} item={current} onSaved={(alt) => setSelected({ ...current, ...alt })} /> : null}
       <MediaLibraryDialog

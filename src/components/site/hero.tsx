@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { ImageName } from "@/content/images.generated";
 import type { SiteImage } from "@/content/types";
-import type { TimelineItem } from "@/lib/data";
+import { getSettings, type TimelineItem } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { Img, resolveImage } from "./img";
 import { NavBar } from "./nav-bar";
@@ -11,7 +11,9 @@ import { HeroTiles } from "./hero-tiles";
 import { FadeIn, HeroTitle } from "./motion";
 
 async function HeroLogo() {
-  const t = await getTranslations("meta");
+  const [t, { logo }] = await Promise.all([getTranslations("meta"), getSettings()]);
+  // The original logo sets the layout; another one may be taller, so its height is limited
+  const custom = logo.src !== resolveImage("brand/brinji-logo").src;
   return (
     <Link
       href="/"
@@ -23,10 +25,21 @@ async function HeroLogo() {
     >
       {/* fully visible from the first paint (it is the hero's main image); only the scale/slide animates */}
       <FadeIn scale={0.97} y={10} fromOpacity={1}>
-        <Img src="brand/brinji-logo" alt={t("siteName")} loading="eager" sizes="(min-width: 1024px) 33vw, 72vw" className="h-auto w-full" />
+        <Img
+          src={logo}
+          alt={t("siteName")}
+          loading="eager"
+          sizes="(min-width: 1024px) 33vw, 72vw"
+          className={cn("h-auto w-full", custom && "max-h-40 object-contain lg:max-h-[min(20rem,40svh)] lg:object-left lg:rtl:object-right")}
+        />
       </FadeIn>
     </Link>
   );
+}
+
+/** The navigation bar with the logo from Settings */
+async function SiteNav() {
+  return <NavBar logo={(await getSettings()).logo} />;
 }
 
 /** Hero title position per page, from the XD artboards (design px): rule start x, title baseline y. */
@@ -171,7 +184,7 @@ export async function CubesHero({ milestones, image = "hero/cubes" }: { mileston
         <HeroLogo />
         <HeroTiles milestones={milestones} />
       </header>
-      <NavBar />
+      <SiteNav />
     </>
   );
 }
@@ -254,7 +267,7 @@ export async function PageHero({
           ) : null}
         </div>
       </header>
-      <NavBar />
+      <SiteNav />
     </>
   );
 }

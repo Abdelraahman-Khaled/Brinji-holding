@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { byLocale } from "@/server/admin-data";
 import { TimelineForm } from "../timeline-form";
@@ -9,7 +9,7 @@ import { TimelineForm } from "../timeline-form";
 export const metadata: Metadata = { title: "Milestone" };
 
 export default async function TimelineEventPage({ params }: PageProps<"/admin/timeline/[id]">) {
-  await requireAdmin();
+  await requireUser("content");
   const { id } = await params;
   const back = { href: "/admin/timeline", label: "Timeline" };
 

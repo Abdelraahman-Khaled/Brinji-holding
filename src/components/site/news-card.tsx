@@ -1,4 +1,4 @@
-import { ArrowRight, Calendar } from "lucide-react";
+import { ArrowRight, Calendar, UserRound } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
@@ -35,9 +35,24 @@ export async function NewsCard({ post, locale }: { post: PostSummary; locale: Lo
       </div>
 
       <div className="flex flex-1 flex-col p-6 lg:px-d-28 lg:pt-d-24 lg:pb-d-24">
-        <div className="flex items-center gap-2 text-[0.8125rem] font-medium text-gray-mid lg:text-13">
-          <Calendar className="size-3.5 shrink-0 text-primary" aria-hidden />
-          <time dateTime={post.publishedAt}>{formatDate(locale, post.publishedAt)}</time>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.8125rem] font-medium text-gray-mid lg:text-13">
+          <span className="flex items-center gap-2">
+            <Calendar className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <time dateTime={post.publishedAt}>{formatDate(locale, post.publishedAt)}</time>
+          </span>
+          {post.author ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <UserRound className="size-3.5 shrink-0 text-primary" aria-hidden />
+              {post.author.slug ? (
+                // above the card's own link, which covers the whole card
+                <Link href={`${ROUTES.authors}/${post.author.slug}`} rel="author" className="relative z-10 truncate hover:text-primary hover:underline">
+                  {post.author.name}
+                </Link>
+              ) : (
+                <span className="truncate">{post.author.name}</span>
+              )}
+            </span>
+          ) : null}
         </div>
 
         <h3 className="mt-3 line-clamp-3 text-[1.35rem] font-bold leading-[1.3] text-teal-dark lg:mt-d-12 lg:text-25 lg:leading-[1.3]">

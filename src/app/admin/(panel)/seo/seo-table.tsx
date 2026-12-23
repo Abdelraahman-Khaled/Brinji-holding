@@ -236,7 +236,7 @@ function SlotField({
           {...register(slot)}
         />
       ) : field.kind === "textarea" ? (
-        <Textarea id={id} dir={inputDir} rows={3} className="bg-white" aria-invalid={!!error} {...register(slot)} />
+        <Textarea id={id} dir={inputDir} rows={3} maxLength={"max" in field ? field.max : undefined} className="bg-white" aria-invalid={!!error} {...register(slot)} />
       ) : field.kind === "image" ? (
         <div className="space-y-2">
           <div className="flex gap-2">
@@ -260,6 +260,7 @@ function SlotField({
           id={id}
           dir={inputDir}
           type={field.kind === "url" ? "url" : "text"}
+          maxLength={"max" in field ? field.max : undefined}
           placeholder={field.kind === "url" ? envSiteUrl : undefined}
           className="bg-white"
           aria-invalid={!!error}
@@ -268,7 +269,7 @@ function SlotField({
       )}
       {"max" in field && field.kind !== "image" && field.kind !== "url" ? (
         <p className="text-end text-[0.6875rem] text-gray-text">
-          {current.length} / {field.max}
+          {current.length}/{field.max}
         </p>
       ) : null}
       {error ? <p className="text-[0.75rem] text-destructive">{error}</p> : null}

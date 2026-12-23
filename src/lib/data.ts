@@ -17,7 +17,11 @@ import { images } from "@/content/images.generated";
 import type { CountryKey, Localized, SiteImage } from "@/content/types";
 import type { Country, Locale as DbLocale } from "@/generated/prisma/enums";
 import { metaFor, normalizeSiteMeta, SITE_META_KEY, type MetaKey, type SiteMeta } from "@/lib/site-meta";
+import { faqItems, type FaqItem } from "@/lib/faq";
+import { firstWaitingDay, onSite, scheduled } from "@/lib/publish-date";
 import { SITE_URL } from "@/lib/site";
+import { renderArticle, type TocItem } from "@/lib/article";
+import { clipText, META_DESCRIPTION_MAX } from "@/lib/meta-limits";
 import { arrangeCarousel, CAROUSEL_DEFAULT_SECONDS, CAROUSEL_KEY, normalizeCarousel, type CarouselValue } from "@/content/carousel";
 import { normalizePageSeo, PAGE_SEO_KEY, SEO_PAGES, type PageSeoValue, type SeoPageDef, type SeoPageId } from "@/content/page-seo";
 
@@ -81,10 +85,32 @@ export interface PostSummary {
   companySlug?: string;
   companyName?: string;
   country?: CountryKey;
+  /** Missing on articles published before authors existed */
+  author?: PostAuthor;
+}
+
+/** Who signed an article */
+export interface PostAuthor {
+  name: string;
+  photo: SiteImage | null;
+  /** Address of their public page */
+  slug?: string;
+}
+
+export interface Author {
+  id: string;
+  slug: string;
+  name: string;
+  bio: string;
+  photo: SiteImage | null;
 }
 
 export interface Post extends PostSummary {
+  updatedAt: string;
   contentHtml: string;
+  /** The H2 headings of the text */
+  toc: TocItem[];
+  faq: FaqItem[];
   seoTitle: string;
   seoDescription: string;
   ogImage: SiteImage;
@@ -131,6 +157,10 @@ export interface SiteSettings {
   ogImage: Record<Locale, SiteImage | null>;
   /** Public address without a trailing slash: SEO & Tracking → SiteUrl, else the SITE_URL env */
   siteUrl: string;
+  /** Settings → Branding, else the original logo */
+  logo: SiteImage;
+  /** Source of the tab icon; `version` changes with it */
+  favicon: { src: string; version: string };
   /** Raw HTML from SEO & Tracking, injected into <head> / the start of <body> */
   headerTags: Localized;
   bodyTags: Localized;
@@ -171,10 +201,12 @@ const SETTINGS_DEFAULTS = {
   socials: {},
   seoTitle: { en: "Brinji Holding: a holding company with a long-term vision", ar: "برنجي القابضة: شركة قابضة برؤية طويلة الأمد" },
   seoDescription: {
-    en: "BRINJI Holding is a family-owned holding company, founded in 1998, bringing together specialised businesses in food and beverage manufacturing, FMCG distribution, marketing and healthcare distribution across Syria, Türkiye and the UAE.",
-    ar: "برنجي القابضة شركة عائلية قابضة تأسست عام 1998، تجمع شركات متخصصة في تصنيع الأغذية والمشروبات، وتوزيع السلع الاستهلاكية سريعة التداول، والتسويق، وتوزيع المنتجات الصحية في سوريا وتركيا والإمارات.",
+    en: "Family-owned holding company founded in 1998: food and beverage manufacturing, FMCG distribution, marketing and healthcare in Syria, Türkiye and the UAE.",
+    ar: "شركة عائلية قابضة تأسست عام 1998 تضم شركات متخصصة في تصنيع الأغذية والمشروبات وتوزيع السلع الاستهلاكية والتسويق والرعاية الصحية في سوريا وتركيا والإمارات.",
   },
   ogImageId: null as string | null,
+  logoId: null as string | null,
+  faviconId: null as string | null,
 };
 
 export type SettingsRecord = typeof SETTINGS_DEFAULTS;
@@ -217,10 +249,14 @@ async function cachedSettings(): Promise<SiteSettings> {
     en: metaFor(meta[key], "en") || fallback?.en || "",
     ar: metaFor(meta[key], "ar") || fallback?.ar || "",
   });
-  const [ogEn, ogAr] = await Promise.all([
+  const brandingIds = [value.logoId, value.faviconId].filter((id): id is string => !!id);
+  const [ogEn, ogAr, branding] = await Promise.all([
     imageFromPath(metaFor(meta.defaultOgImage, "en"), "en"),
     imageFromPath(metaFor(meta.defaultOgImage, "ar"), "ar"),
+    brandingIds.length ? prisma.media.findMany({ where: { id: { in: brandingIds } }, select: { id: true, path: true, width: true, height: true } }) : [],
   ]);
+  const logo = branding.find((m) => m.id === value.logoId);
+  const favicon = branding.find((m) => m.id === value.faviconId);
   return {
     phone: value.phone,
     email: value.email,
@@ -229,6 +265,9 @@ async function cachedSettings(): Promise<SiteSettings> {
     seoDescription: byLocale("defaultDescription", SETTINGS_DEFAULTS.seoDescription),
     ogImage: { en: ogEn, ar: ogAr },
     siteUrl: (meta.siteUrl.all.trim() || SITE_URL).replace(/\/+$/, ""),
+    // No alt of its own: every place that shows the logo names the company
+    logo: logo ? { src: logo.path, width: logo.width, height: logo.height } : images["brand/brinji-logo"],
+    favicon: favicon ? { src: favicon.path, version: favicon.id } : { src: "/brand/icon.svg", version: "default" },
     headerTags: byLocale("headerMetaTag"),
     bodyTags: byLocale("bodyMetaTag"),
   };
@@ -523,10 +562,13 @@ export async function getDepartments(locale: Locale) {
 /* -------------------------------------------------------------------------- */
 /* News                                                                        */
 /* -------------------------------------------------------------------------- */
+const AUTHOR_SELECT = { id: true, name: true, slug: true, photo: MEDIA_SELECT, translations: true } as const;
+
 const POST_INCLUDE = {
   translations: true,
   cover: MEDIA_SELECT,
   company: { select: { slug: true, name: true } },
+  author: { select: AUTHOR_SELECT },
 } as const;
 
 type PostRow = Awaited<ReturnType<typeof prisma.post.findFirst<{ include: typeof POST_INCLUDE }>>>;
@@ -543,26 +585,42 @@ function summarizePost(p: NonNullable<PostRow>, locale: Locale): PostSummary {
     companySlug: p.company?.slug,
     companyName: p.company?.name,
     country: (p.country as CountryKey | null) ?? undefined,
+    ...(p.author ? { author: toPostAuthor(p.author, locale) } : {}),
   };
 }
 
-const PUBLISHED = { status: "PUBLISHED" as const };
+/**
+ * Articles visitors can see now. While others wait for their day, the lists and pages are checked again every
+ * minute, so each one appears by itself; otherwise they stay cached until something is saved.
+ */
+async function livePosts() {
+  const tomorrow = firstWaitingDay();
+  const waiting = await prisma.post.findFirst({ where: scheduled(tomorrow), select: { id: true } });
+  return { live: onSite(tomorrow), waiting: !!waiting };
+}
+
+/** `expire`: also after a quiet night, the first visitor gets the new article */
+const WAITING_LIFE = { stale: 300, revalidate: 60, expire: 300 };
 
 async function cachedPosts(
   locale: Locale,
   country: Country | undefined,
   companyIds: string[] | null,
+  authorId: string | null,
   page: number,
   perPage: number,
 ) {
   "use cache";
-  cacheTag(TAGS.posts, TAGS.companies, TAGS.media);
-  cacheLife("max");
+  cacheTag(TAGS.posts, TAGS.companies, TAGS.media, TAGS.authors);
+  const { live, waiting } = await livePosts();
+  if (waiting) cacheLife(WAITING_LIFE);
+  else cacheLife("max");
   const where = {
-    ...PUBLISHED,
+    ...live,
     translations: { some: { locale } },
     ...(country ? { country } : {}),
     ...(companyIds ? { companyId: { in: companyIds } } : {}),
+    ...(authorId ? { authorId } : {}),
   };
   const total = await prisma.post.count({ where });
   const pages = Math.max(1, Math.ceil(total / perPage));
@@ -579,7 +637,7 @@ async function cachedPosts(
 
 export async function getPosts(
   locale: Locale,
-  opts: { country?: string; company?: string; companySlug?: string; page?: number; perPage?: number } = {},
+  opts: { country?: string; company?: string; companySlug?: string; authorId?: string; page?: number; perPage?: number } = {},
 ) {
   let ids = await companyIdsForFilter(locale, opts.company);
   if (opts.companySlug) {
@@ -587,15 +645,49 @@ export async function getPosts(
     ids = company ? [company.id] : [];
   }
   if (ids && ids.length === 0) return { items: [] as PostSummary[], total: 0, page: 1, pages: 1 };
-  return cachedPosts(locale, asCountry(opts.country), ids, opts.page ?? 1, opts.perPage ?? 9);
+  return cachedPosts(locale, asCountry(opts.country), ids, opts.authorId ?? null, opts.page ?? 1, opts.perPage ?? 9);
+}
+
+type AuthorRow = {
+  id: string;
+  name: string;
+  slug: string | null;
+  photo: MediaRow;
+  translations: { locale: DbLocale; name: string; bio: string }[];
+};
+
+const toPostAuthor = (u: AuthorRow, locale: Locale): PostAuthor => ({
+  name: pick(u.translations, locale)?.name || u.name,
+  photo: u.photo ? mediaToImage(u.photo, locale) : null,
+  slug: u.slug ?? undefined,
+});
+
+async function cachedAuthor(locale: Locale, slug: string): Promise<Author | null> {
+  "use cache";
+  cacheTag(TAGS.authors, TAGS.posts, TAGS.media);
+  const { live, waiting } = await livePosts();
+  if (waiting) cacheLife(WAITING_LIFE);
+  else cacheLife("max");
+  // Someone who no longer writes keeps their page as long as they have articles on the site
+  const row = await prisma.user.findFirst({
+    where: { slug, OR: [{ role: "WRITER", active: true }, { posts: { some: live } }] },
+    select: AUTHOR_SELECT,
+  });
+  return row ? { ...toPostAuthor(row, locale), id: row.id, slug, bio: pick(row.translations, locale)?.bio ?? "" } : null;
+}
+
+export async function getAuthor(locale: Locale, slug: string): Promise<Author | null> {
+  return cachedAuthor(locale, safeDecode(slug));
 }
 
 async function cachedPostBySlug(locale: Locale, slug: string): Promise<Post | null> {
   "use cache";
-  cacheTag(TAGS.posts, TAGS.companies, TAGS.media);
-  cacheLife("max");
+  cacheTag(TAGS.posts, TAGS.companies, TAGS.media, TAGS.authors);
+  const { live, waiting } = await livePosts();
+  if (waiting) cacheLife(WAITING_LIFE);
+  else cacheLife("max");
   const row = await prisma.post.findFirst({
-    where: { ...PUBLISHED, translations: { some: { locale, slug } } },
+    where: { ...live, translations: { some: { locale, slug } } },
     include: { ...POST_INCLUDE, ogImage: MEDIA_SELECT },
   });
   if (!row) return null;
@@ -603,11 +695,15 @@ async function cachedPostBySlug(locale: Locale, slug: string): Promise<Post | nu
   const summary = summarizePost(row, locale);
   const slugs = { en: summary.slug, ar: summary.slug } as Localized;
   for (const tr of row.translations) slugs[tr.locale as Locale] = tr.slug;
+  const { html, toc } = renderArticle(t.contentHtml, t.title);
   return {
     ...summary,
-    contentHtml: t.contentHtml,
+    updatedAt: row.updatedAt.toISOString(),
+    contentHtml: html,
+    toc,
+    faq: faqItems(t.faq),
     seoTitle: t.seoTitle || t.title,
-    seoDescription: t.seoDescription || t.excerpt,
+    seoDescription: t.seoDescription || clipText(t.excerpt, META_DESCRIPTION_MAX),
     ogImage: mediaToImage(row.ogImage ?? row.cover, locale, summary.cover),
     slugs,
   };
@@ -739,7 +835,7 @@ async function cachedJobBySlug(locale: Locale, slug: string): Promise<Job | null
   for (const tr of row.translations) slugs[tr.locale as Locale] = tr.slug;
   return {
     ...summary,
-    descriptionHtml: t.descriptionHtml,
+    descriptionHtml: renderArticle(t.descriptionHtml, t.title).html,
     seoTitle: t.seoTitle || "",
     seoDescription: t.seoDescription || "",
     status: row.status,
@@ -756,11 +852,13 @@ export async function getJobBySlug(locale: Locale, slug: string): Promise<Job | 
 /* -------------------------------------------------------------------------- */
 async function cachedSitemapEntries() {
   "use cache";
-  cacheTag(TAGS.posts, TAGS.jobs, TAGS.companies);
-  cacheLife("hours");
-  const [posts, jobs, companies] = await Promise.all([
+  cacheTag(TAGS.posts, TAGS.jobs, TAGS.companies, TAGS.authors);
+  const { live, waiting } = await livePosts();
+  if (waiting) cacheLife(WAITING_LIFE);
+  else cacheLife("hours");
+  const [posts, jobs, companies, authors] = await Promise.all([
     prisma.post.findMany({
-      where: PUBLISHED,
+      where: live,
       select: { updatedAt: true, translations: { select: { locale: true, slug: true } } },
     }),
     prisma.job.findMany({
@@ -768,6 +866,10 @@ async function cachedSitemapEntries() {
       select: { updatedAt: true, translations: { select: { locale: true, slug: true } } },
     }),
     prisma.company.findMany({ select: { slug: true, updatedAt: true } }),
+    prisma.user.findMany({
+      where: { slug: { not: null }, posts: { some: live } },
+      select: { slug: true, posts: { where: live, orderBy: { updatedAt: "desc" }, take: 1, select: { updatedAt: true } } },
+    }),
   ]);
   const toSlugs = (rows: { locale: string; slug: string }[]) =>
     Object.fromEntries(rows.map((r) => [r.locale, r.slug])) as Partial<Localized>;
@@ -775,7 +877,17 @@ async function cachedSitemapEntries() {
     posts: posts.map((p) => ({ slugs: toSlugs(p.translations), updatedAt: p.updatedAt.toISOString() })),
     jobs: jobs.map((j) => ({ slugs: toSlugs(j.translations), updatedAt: j.updatedAt.toISOString() })),
     companies: companies.map((c) => ({ slug: c.slug, updatedAt: c.updatedAt.toISOString() })),
+    authors: authors.map((a) => ({ slug: a.slug!, updatedAt: a.posts[0].updatedAt.toISOString() })),
   };
+}
+
+/** Addresses with an active redirect (decoded, with the language): not pages any more */
+export async function getRedirectedPaths(): Promise<string[]> {
+  "use cache";
+  cacheTag(TAGS.redirects);
+  cacheLife("hours");
+  const rows = await prisma.redirect.findMany({ where: { enabled: true }, select: { source: true } });
+  return rows.map((r) => r.source);
 }
 
 export async function getSitemapEntries() {
@@ -787,11 +899,13 @@ export async function getSitemapEntries() {
 /* -------------------------------------------------------------------------- */
 async function cachedSearchPosts(locale: Locale, q: string) {
   "use cache";
-  cacheTag(TAGS.posts, TAGS.media);
-  cacheLife("hours");
+  cacheTag(TAGS.posts, TAGS.media, TAGS.authors);
+  const { live, waiting } = await livePosts();
+  if (waiting) cacheLife(WAITING_LIFE);
+  else cacheLife("hours");
   const rows = await prisma.post.findMany({
     where: {
-      ...PUBLISHED,
+      ...live,
       translations: {
         some: {
           locale,

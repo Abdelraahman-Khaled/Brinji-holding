@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { EmptyState, PageHeader } from "@/components/admin/page-header";
 import { SortableTable } from "@/components/admin/sortable-table";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { countryLabel } from "@/server/admin-data";
 export const metadata: Metadata = { title: "Partners" };
 
 export default async function PartnersPage() {
-  await requireAdmin();
+  await requireUser("content");
   const rows = await prisma.partner.findMany({
     orderBy: [{ order: "asc" }, { createdAt: "asc" }],
     include: { logo: { select: { path: true } }, companies: { select: { name: true } } },

@@ -1,12 +1,12 @@
 import fs from "node:fs/promises";
 import { NextResponse } from "next/server";
-import { getAdmin } from "@/lib/require-admin";
+import { getUserWith } from "@/lib/require-admin";
 import { prisma } from "@/lib/prisma";
 import { resolveCvPath } from "@/lib/cv-storage";
 
 /** Authenticated CV download. Always served as an attachment, never inline. */
 export async function GET(_req: Request, ctx: RouteContext<"/api/admin/applications/[id]/cv">) {
-  const admin = await getAdmin();
+  const admin = await getUserWith("inbox");
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await ctx.params;

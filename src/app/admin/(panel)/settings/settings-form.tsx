@@ -3,16 +3,36 @@
 import Link from "next/link";
 import { FormProvider } from "react-hook-form";
 import { useActionForm } from "@/components/admin/use-action-form";
-import { FormSection, TextField } from "@/components/admin/fields";
+import type { MediaItem } from "@/components/admin/media-picker";
+import { FormSection, MediaField, TextField } from "@/components/admin/fields";
 import { SaveBar } from "@/components/admin/controls";
+import { images } from "@/content/images.generated";
 import { settingsSchema, type SettingsInput } from "@/lib/validations/content";
 import { saveSettings } from "@/server/actions/site";
 
-export function SettingsForm({ defaultValues }: { defaultValues: SettingsInput }) {
+export function SettingsForm({ defaultValues, logo, favicon }: { defaultValues: SettingsInput; logo: MediaItem | null; favicon: MediaItem | null }) {
   const { form, submit, pending } = useActionForm({ schema: settingsSchema, defaultValues, action: saveSettings });
   return (
     <FormProvider {...form}>
       <form onSubmit={submit} noValidate className="space-y-6">
+        <FormSection title="Branding" description="The images on the site now. Choose “Change” to replace one, then save.">
+          <div className="grid gap-5 md:grid-cols-2">
+            <MediaField<SettingsInput>
+              name="logoId"
+              label="Logo"
+              initial={logo}
+              original={images["brand/brinji-logo"].src}
+              hint="Shown in the page header, the mobile menu, the sign-in page and emails. Use a transparent PNG or WebP that reads well on both dark green and white."
+            />
+            <MediaField<SettingsInput>
+              name="faviconId"
+              label="Tab icon (favicon)"
+              initial={favicon}
+              original="/brand/icon.svg"
+              hint="Shown in browser tabs and Google results. Use a square image, at least 192×192. Google can take days to show a new one."
+            />
+          </div>
+        </FormSection>
         <FormSection title="Contact" description="The phone icon in every hero calls this number.">
           <div className="grid gap-5 md:grid-cols-2">
             <TextField<SettingsInput> name="phone" label="Main phone" dir="ltr" />

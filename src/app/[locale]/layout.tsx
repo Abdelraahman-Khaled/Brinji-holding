@@ -5,11 +5,14 @@ import { getTranslations } from "next-intl/server";
 import { DirectionProvider } from "@/components/ui/direction";
 import { BackToTop } from "@/components/site/back-to-top";
 import { Footer } from "@/components/site/footer";
+import { JsonLd } from "@/components/site/json-ld";
 import { MotionProvider } from "@/components/site/motion-provider";
 import { SiteTags } from "@/components/site/site-tags";
 import { getDirection, locales } from "@/i18n/routing";
 import { getSettings } from "@/lib/data";
 import { getCurrentLocale } from "@/lib/locale";
+import { organizationSchema, websiteSchema } from "@/lib/schema";
+import { siteIcons } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { OG, shareImage } from "@/content/og";
 import { almarai, redaction } from "../fonts";
@@ -34,6 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: t("siteName"),
       images: [{ url: og.src, width: og.width, height: og.height }],
     },
+    icons: await siteIcons(),
     formatDetection: { telephone: false },
   };
 }
@@ -42,25 +46,10 @@ export const viewport: Viewport = {
   themeColor: "#083733",
 };
 
-async function OrganizationJsonLd() {
+async function SiteJsonLd() {
   const locale = await getCurrentLocale();
   const [settings, meta] = await Promise.all([getSettings(), getTranslations("meta")]);
-  const sameAs = Object.values(settings.socials).filter(Boolean);
-  const json = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: meta("siteName"),
-    url: `${settings.siteUrl}/${locale}`,
-    logo: `${settings.siteUrl}/images/brand/brinji-logo.webp`,
-    foundingDate: "1998",
-    telephone: settings.phone,
-    ...(settings.email ? { email: settings.email } : {}),
-    ...(sameAs.length ? { sameAs } : {}),
-    areaServed: ["SY", "TR", "AE"],
-  };
-  return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(json).replace(/</g, "\\u003c") }} />
-  );
+  return <JsonLd nodes={[organizationSchema(settings, locale, meta("siteName")), websiteSchema(settings, locale, meta("siteName"))]} />;
 }
 
 /** Dashboard → SEO & Tracking: HeaderMetaTag and BodyMetaTag for the page language */
@@ -107,7 +96,7 @@ export default async function LocaleLayout({ children }: LayoutProps<"/[locale]"
               <Suspense fallback={<ShellFallback />}>
                 <div className="flex flex-1 flex-col">{children}</div>
                 <Footer />
-                <OrganizationJsonLd />
+                <SiteJsonLd />
               </Suspense>
               <BackToTop />
             </MotionProvider>

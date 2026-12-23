@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { getDirection, type Locale } from "@/i18n/routing";
+import type { SiteImage } from "@/content/types";
 import { NAV_ITEMS } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,7 +17,7 @@ function useIsActive() {
 }
 
 /** White navigation bar under the hero; sticks to the top while scrolling. */
-export function NavBar() {
+export function NavBar({ logo }: { logo: SiteImage }) {
   const t = useTranslations("nav");
   const meta = useTranslations("meta");
   const locale = useLocale() as Locale;
@@ -64,7 +65,7 @@ export function NavBar() {
           <SheetContent side={side} className="bg-teal-dark text-white" dir={getDirection(locale)}>
             <SheetTitle className="sr-only">{t("menu")}</SheetTitle>
             <div className="px-6 pt-10">
-              <Img src="brand/brinji-logo" alt={meta("siteName")} className="h-auto w-40" sizes="160px" />
+              <Img src={logo} alt={meta("siteName")} className="h-auto max-h-28 w-40 object-contain object-left rtl:object-right" sizes="160px" />
             </div>
             <ul className="mt-6 flex flex-col px-6">
               {NAV_ITEMS.map((item) => (
@@ -86,7 +87,7 @@ export function NavBar() {
           </SheetContent>
         </Sheet>
         <Link href="/" aria-label="Brinji Holding" className="block">
-          <Img src="brand/brinji-logo" alt={meta("siteName")} className="h-9 w-auto" sizes="112px" loading="eager" />
+          <Img src={logo} alt={meta("siteName")} className="h-9 w-auto max-w-40 object-contain" sizes="112px" loading="eager" />
         </Link>
       </div>
     </nav>

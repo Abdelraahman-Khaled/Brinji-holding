@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { mediaUsage } from "@/server/media-usage";
 import { MediaGrid } from "./media-grid";
@@ -8,7 +8,7 @@ import { MediaGrid } from "./media-grid";
 export const metadata: Metadata = { title: "Media library" };
 
 export default async function MediaPage() {
-  await requireAdmin();
+  await requireUser("mediaLibrary");
   const [rows, usage] = await Promise.all([prisma.media.findMany({ orderBy: { createdAt: "desc" }, take: 500 }), mediaUsage()]);
   const items = rows.map((m) => ({
     id: m.id,

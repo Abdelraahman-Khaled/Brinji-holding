@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { localized, optionalText, requiredText, slugSchema } from "./common";
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/meta-limits";
 
 /* ----------------------------------------------------------------------------
  * Jobs (admin)
@@ -22,8 +23,8 @@ export const jobTranslationSchema = z.object({
     .max(200_000, { error: "Description is too long" })
     .refine((v) => v.replace(/<[^>]*>/g, "").trim().length > 0, { error: "Description is required" }),
   descriptionJson: z.string().max(2_000_000).optional(),
-  seoTitle: optionalText(70),
-  seoDescription: optionalText(170),
+  seoTitle: optionalText(META_TITLE_MAX),
+  seoDescription: optionalText(META_DESCRIPTION_MAX),
 });
 
 export const jobSchema = z

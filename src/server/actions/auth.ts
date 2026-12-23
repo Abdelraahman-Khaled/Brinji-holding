@@ -5,7 +5,7 @@ import { AuthError } from "next-auth";
 import { headers } from "next/headers";
 import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { changePasswordSchema, loginSchema, profileSchema, type ChangePasswordInput, type LoginInput, type ProfileInput } from "@/lib/validations/auth";
 import { invalid, prismaError, type ActionResult } from "../action-utils";
@@ -46,7 +46,7 @@ export async function logout() {
 }
 
 export async function changePassword(input: ChangePasswordInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireUser();
   const parsed = changePasswordSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
 
@@ -59,7 +59,7 @@ export async function changePassword(input: ChangePasswordInput): Promise<Action
 }
 
 export async function updateProfile(input: ProfileInput): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireUser();
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {

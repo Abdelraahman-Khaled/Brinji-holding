@@ -80,6 +80,20 @@ export function resolveUploadPath(urlPath: string): string | null {
   return full;
 }
 
+const PUBLIC_DIR = path.join(/*turbopackIgnore: true*/ process.cwd(), "public");
+
+/**
+ * File behind a public image address: an upload, or a design image in public/images or public/brand.
+ * Returns null for anything else (never a private upload).
+ */
+export function publicImageFile(src: string): string | null {
+  if (src.startsWith("/uploads/")) return resolveUploadPath(src);
+  if (!/^\/(images|brand)\//.test(src)) return null;
+  const relative = decodeURIComponent(src.slice(1));
+  if (relative.split(/[\\/]/).some((seg) => seg === ".." || seg === "" || seg.startsWith("."))) return null;
+  return path.join(/*turbopackIgnore: true*/ PUBLIC_DIR, relative);
+}
+
 /** Deletes an uploaded file. Static images under /images are never touched. */
 export async function deleteUploadedFile(urlPath: string) {
   const full = resolveUploadPath(urlPath);

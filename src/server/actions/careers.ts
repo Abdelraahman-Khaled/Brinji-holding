@@ -5,10 +5,11 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { sanitizePlain, sanitizeRichText } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { passedTurnstile } from "@/lib/turnstile";
 import { CvError, deleteCv, resolveCvPath, storeCv } from "@/lib/cv-storage";
 import { CAREERS_EMAIL, logoAttachment, sendMail } from "@/lib/mailer";
 import { applicationEmail } from "@/lib/emails/application-email";
@@ -49,6 +50,7 @@ export async function submitApplication(formData: FormData, locale: string): Pro
 
   const ip = clientIp(await headers());
   if (!rateLimit(`apply:${ip}`, 5, 30 * 60_000).ok) return { ok: false, error: "rateLimited" };
+  if (!(await passedTurnstile(formData.get("captcha")))) return { ok: false, error: "captcha" };
 
   const job = await prisma.job.findFirst({
     where: { id: parsed.data.jobId, status: "PUBLISHED" },
@@ -127,7 +129,7 @@ async function notifyCareers(
 /* -------------------------------------------------------------------- Admin */
 
 export async function saveJob(id: string | null, input: JobInput): Promise<ActionResult<{ id: string }>> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = jobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const d = parsed.data;
@@ -184,7 +186,7 @@ export async function saveJob(id: string | null, input: JobInput): Promise<Actio
 }
 
 export async function deleteJob(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   try {
     await prisma.job.delete({ where: { id } }); // applications are kept (jobId set to null)
   } catch (err) {
@@ -195,7 +197,7 @@ export async function deleteJob(id: string): Promise<ActionResult> {
 }
 
 export async function setApplicationRead(id: string, read: boolean): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("inbox");
   try {
     await prisma.jobApplication.update({ where: { id }, data: { readAt: read ? new Date() : null } });
   } catch (err) {
@@ -205,7 +207,7 @@ export async function setApplicationRead(id: string, read: boolean): Promise<Act
 }
 
 export async function deleteApplication(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("inbox");
   const app = await prisma.jobApplication.findUnique({ where: { id }, select: { cvPath: true } });
   if (!app) return { ok: false, error: "This application no longer exists." };
   await prisma.jobApplication.delete({ where: { id } });

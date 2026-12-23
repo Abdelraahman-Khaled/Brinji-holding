@@ -1,5 +1,5 @@
 "use client";
-/* Copied as-is from the Dr-saigh dashboard (src/components/common/RichTextEditor.tsx) */
+/* Copied from the Dr-saigh dashboard (src/components/common/RichTextEditor.tsx); headings and images were changed here */
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, react/no-unescaped-entities */
 
 import React, {
@@ -43,9 +43,11 @@ import {
   Italic,
   Underline as UnderlineIcon,
   Strikethrough,
-  Heading1,
   Heading2,
   Heading3,
+  Heading4,
+  Heading5,
+  Heading6,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -75,7 +77,19 @@ import {
   RemoveFormatting,
 } from "lucide-react";
 
+import { ImageAltDialog, type EditorImage } from "./image-alt-dialog";
+import { MediaLibraryDialog } from "./media-picker";
 import "./RichTextEditor.css";
+
+// No H1: the article's title is the page's only one.
+const HEADINGS = [
+  { level: 2, Icon: Heading2 },
+  { level: 3, Icon: Heading3 },
+  { level: 4, Icon: Heading4 },
+  { level: 5, Icon: Heading5 },
+  { level: 6, Icon: Heading6 },
+] as const;
+const h1ToH2 = (html: string): string => html.replace(/<(\/?)h1(?=[\s>])/gi, "<$1h2");
 
 // Keep these outside the component: BubbleMenu re-dispatches its options whenever
 // `shouldShow` changes identity, so inline arrows would cause an update loop.
@@ -126,7 +140,8 @@ const ALIGN_RE = /\bql-align-(left|center|right|justify)\b/;
 
 // Content saved by the old Quill editor uses ql-* classes that TipTap ignores.
 // Convert what we can so alignment and bullet lists survive the first edit.
-const normalizeLegacyHtml = (html: string): string => {
+const normalizeLegacyHtml = (source: string): string => {
+  const html = h1ToH2(source || "");
   if (!html || typeof DOMParser === "undefined" || (!html.includes("ql-") && !html.includes("data-list"))) return html;
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   doc.querySelectorAll(".ql-ui").forEach((el) => el.remove());
@@ -205,13 +220,6 @@ const VideoEmbed = Node.create({
 });
 
 const useSharedActions = (editor: any) => {
-  const addImage = useCallback(() => {
-    const url = window.prompt("Enter Image URL");
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run();
-    }
-  }, [editor]);
-
   const setLink = useCallback(() => {
     const previousUrl = editor.getAttributes("link").href;
     const url = window.prompt("Enter Link URL", previousUrl);
@@ -236,7 +244,7 @@ const useSharedActions = (editor: any) => {
     editor.chain().focus().insertContent({ type: "video", attrs: { src } }).run();
   }, [editor]);
 
-  return { addImage, setLink, addVideo };
+  return { setLink, addVideo };
 };
 
 interface RichTextEditorProps {
@@ -252,10 +260,12 @@ interface RichTextEditorProps {
   autoSave?: boolean;
   localStorageKey?: string;
   direction?: "ltr" | "rtl";
+  /** Suggested alt text for images: the article's current title */
+  getDefaultAlt?: () => string;
 }
 
-const MenuBar = ({ editor }: { editor: any }) => {
-  const { addImage, setLink, addVideo } = useSharedActions(editor);
+const MenuBar = ({ editor, onAddImage }: { editor: any; onAddImage: () => void }) => {
+  const { setLink, addVideo } = useSharedActions(editor);
 
   if (!editor) {
     return null;
@@ -322,33 +332,16 @@ const MenuBar = ({ editor }: { editor: any }) => {
       </div>
 
       <div className="tiptap-toolbar-group flex items-center gap-1 pr-2 mr-1 border-r border-gray-200 dark:border-gray-700">
-        <button type="button"
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 1 }).run()
-          }
-          className={`tiptap-toolbar-button flex items-center justify-center w-8 h-8 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors ${editor.isActive("heading", { level: 1 }) ? "is-active bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400" : "text-gray-600 dark:text-gray-400"}`}
-          title="Heading 1"
-        >
-          <Heading1 size={16} />
-        </button>
-        <button type="button"
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 2 }).run()
-          }
-          className={`tiptap-toolbar-button flex items-center justify-center w-8 h-8 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors ${editor.isActive("heading", { level: 2 }) ? "is-active bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400" : "text-gray-600 dark:text-gray-400"}`}
-          title="Heading 2"
-        >
-          <Heading2 size={16} />
-        </button>
-        <button type="button"
-          onClick={() =>
-            editor.chain().focus().toggleHeading({ level: 3 }).run()
-          }
-          className={`tiptap-toolbar-button flex items-center justify-center w-8 h-8 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors ${editor.isActive("heading", { level: 3 }) ? "is-active bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400" : "text-gray-600 dark:text-gray-400"}`}
-          title="Heading 3"
-        >
-          <Heading3 size={16} />
-        </button>
+        {HEADINGS.map(({ level, Icon }) => (
+          <button type="button"
+            key={level}
+            onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
+            className={`tiptap-toolbar-button flex items-center justify-center w-8 h-8 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors ${editor.isActive("heading", { level }) ? "is-active bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400" : "text-gray-600 dark:text-gray-400"}`}
+            title={`Heading ${level}`}
+          >
+            <Icon size={16} />
+          </button>
+        ))}
       </div>
 
       <div className="tiptap-toolbar-group flex items-center gap-1 pr-2 mr-1 border-r border-gray-200 dark:border-gray-700">
@@ -439,7 +432,7 @@ const MenuBar = ({ editor }: { editor: any }) => {
           <LinkIcon size={16} />
         </button>
         <button type="button"
-          onClick={addImage}
+          onClick={onAddImage}
           className="tiptap-toolbar-button flex items-center justify-center w-8 h-8 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors text-gray-600 dark:text-gray-400"
           title="Image"
         >
@@ -531,7 +524,12 @@ const RichTextEditor = forwardRef<any, RichTextEditorProps>((props, ref) => {
     autoSave = false,
     localStorageKey,
     direction = "ltr",
+    getDefaultAlt,
   } = props;
+
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [image, setImage] = useState<(EditorImage & { defaultAlt: string }) | null>(null);
+  const openImage = (value: EditorImage) => setImage({ ...value, defaultAlt: getDefaultAlt?.() ?? "" });
 
   const [showPreview, setShowPreview] = useState(false);
 
@@ -562,6 +560,7 @@ const RichTextEditor = forwardRef<any, RichTextEditorProps>((props, ref) => {
       StarterKit.configure({
         link: false,
         underline: false,
+        heading: { levels: [2, 3, 4, 5, 6] },
       }),
       Underline,
       Link.configure({
@@ -600,10 +599,16 @@ const RichTextEditor = forwardRef<any, RichTextEditorProps>((props, ref) => {
         class: "tiptap focus:outline-none min-h-[var(--editor-min-height)] p-4",
         dir: direction,
       },
+      // Clicking an image opens its alt text
+      handleClickOn(_view, _pos, node, nodePos, _event, direct) {
+        if (!direct || node.type.name !== "image") return false;
+        openImage({ src: node.attrs.src, alt: node.attrs.alt ?? "", pos: nodePos });
+        return true;
+      },
       // Clean up pasted HTML to prevent unwanted bolding from some sources (like MS Word/Google Docs)
       transformPastedHTML(html) {
         return (
-          stripPastedStyles(html)
+          stripPastedStyles(h1ToH2(html))
             .replace(/font-weight:\s*bold/g, "")
             .replace(/font-weight:\s*700/g, "")
             .replace(/font-weight:\s*800/g, "")
@@ -731,7 +736,7 @@ const RichTextEditor = forwardRef<any, RichTextEditorProps>((props, ref) => {
 
       {!showPreview ? (
         <div className="tiptap-editor-wrapper border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden shadow-sm bg-white dark:bg-gray-900 transition-all focus-within:ring-2 focus-within:ring-brand-500/20 focus-within:border-brand-500">
-          <MenuBar editor={editor} />
+          <MenuBar editor={editor} onAddImage={() => setLibraryOpen(true)} />
           <EditorContent
             editor={editor}
             className="tiptap-content prose max-w-none dark:prose-invert"
@@ -835,6 +840,33 @@ const RichTextEditor = forwardRef<any, RichTextEditorProps>((props, ref) => {
           />
         </div>
       )}
+
+      <MediaLibraryDialog
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        onSelect={(item) => openImage({ src: item.path, alt: "", width: item.width, height: item.height })}
+      />
+      {image ? (
+        <ImageAltDialog
+          image={image}
+          defaultAlt={image.defaultAlt}
+          dir={direction}
+          onClose={() => setImage(null)}
+          onSave={(alt) => {
+            const { pos, src, width, height } = image;
+            if (pos === undefined) {
+              editor.chain().focus().setImage({ src, alt, width: width ?? undefined, height: height ?? undefined }).run();
+            } else {
+              editor.chain().setNodeSelection(pos).updateAttributes("image", { alt }).run();
+            }
+            setImage(null);
+          }}
+          onRemove={() => {
+            if (image.pos !== undefined) editor.chain().focus().setNodeSelection(image.pos).deleteSelection().run();
+            setImage(null);
+          }}
+        />
+      ) : null}
 
       <div className="mt-3 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:text-gray-500 px-1">
         <div className="flex items-center gap-3">

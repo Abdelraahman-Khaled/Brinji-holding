@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
 import { byLocale, toMediaItem } from "@/server/admin-data";
 import { CompanyForm } from "../company-form";
@@ -9,7 +9,7 @@ import { CompanyForm } from "../company-form";
 export const metadata: Metadata = { title: "Edit company" };
 
 export default async function EditCompanyPage({ params }: PageProps<"/admin/companies/[id]">) {
-  await requireAdmin();
+  await requireUser("content");
   const { id } = await params;
   const c = await prisma.company.findUnique({
     where: { id },

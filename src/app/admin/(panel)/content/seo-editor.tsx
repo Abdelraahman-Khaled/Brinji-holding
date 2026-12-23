@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Code2, ExternalLink, ImageIcon, RotateCcw, Search, Share2 } from "lucide-react";
+import { Check, Code2, ExternalLink, ImageIcon, RotateCcw, Share2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { FormProvider, useFormContext, useWatch } from "react-hook-form";
 import { useActionForm } from "@/components/admin/use-action-form";
@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { pageSeoSchema, type PageSeoInput } from "@/lib/validations/content";
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "@/lib/meta-limits";
+import { GooglePreview, type PreviewSite } from "@/components/admin/google-preview";
 import { savePageSeo } from "@/server/actions/site";
 import type { SeoPageDef } from "@/content/page-seo";
 
@@ -27,9 +29,9 @@ export interface SeoPageView {
 }
 
 const LOCALES = Object.keys(LOCALE_META) as AdminLocale[];
-const LIMITS = { title: 60, description: 160 } as const;
+const LIMITS = { title: META_TITLE_MAX, description: META_DESCRIPTION_MAX } as const;
 
-export function SeoEditor({ pages, siteUrl, initialPage }: { pages: SeoPageView[]; siteUrl: string; initialPage?: string }) {
+export function SeoEditor({ pages, site, canEditCode, initialPage }: { pages: SeoPageView[]; site: PreviewSite; canEditCode: boolean; initialPage?: string }) {
   const [active, setActive] = useState(pages.some((p) => p.def.id === initialPage) ? initialPage! : pages[0].def.id);
   const [unsaved, setUnsaved] = useState<Record<string, boolean>>({});
   const markUnsaved = useCallback((id: string, dirty: boolean) => setUnsaved((u) => (u[id] === dirty ? u : { ...u, [id]: dirty })), []);
@@ -69,7 +71,7 @@ export function SeoEditor({ pages, siteUrl, initialPage }: { pages: SeoPageView[
       <div className="min-w-0">
         {pages.map((p) => (
           <div key={p.def.id} className={cn(p.def.id !== active && "hidden")}>
-            <PageSeoForm page={p} siteUrl={siteUrl} onDirty={markUnsaved} />
+            <PageSeoForm page={p} site={site} canEditCode={canEditCode} onDirty={markUnsaved} />
           </div>
         ))}
       </div>
@@ -77,7 +79,7 @@ export function SeoEditor({ pages, siteUrl, initialPage }: { pages: SeoPageView[
   );
 }
 
-function PageSeoForm({ page, siteUrl, onDirty }: { page: SeoPageView; siteUrl: string; onDirty: (id: string, dirty: boolean) => void }) {
+function PageSeoForm({ page, site, canEditCode, onDirty }: { page: SeoPageView; site: PreviewSite; canEditCode: boolean; onDirty: (id: string, dirty: boolean) => void }) {
   const { def } = page;
   const { form, submit, pending } = useActionForm({ schema: pageSeoSchema, defaultValues: page.values, action: savePageSeo });
   const dirty = form.formState.isDirty;
@@ -117,7 +119,7 @@ function PageSeoForm({ page, siteUrl, onDirty }: { page: SeoPageView; siteUrl: s
         </header>
 
         <Card title="Search engines" description="Shown in Google results and browser tabs. Leave a field as it is to keep the original text.">
-          <GooglePreview def={def} siteUrl={siteUrl} />
+          <PagePreview def={def} site={site} />
           <LocalizedSeoField name="title" label="Page title" def={def} limit={LIMITS.title} />
           <LocalizedSeoField name="description" label="Description" def={def} limit={LIMITS.description} textarea />
           <LocalizedSeoField name="keywords" label="Keywords" def={def} hint="Separate with commas, e.g. holding company, FMCG distribution, Syria" />
@@ -128,17 +130,17 @@ function PageSeoForm({ page, siteUrl, onDirty }: { page: SeoPageView; siteUrl: s
           description="The picture shown when this page is shared on WhatsApp, Facebook, LinkedIn or X. One image for both languages."
           icon={<Share2 className="size-4" aria-hidden />}
         >
-          <OgImageField page={page} siteUrl={siteUrl} />
+          <OgImageField page={page} siteUrl={site.siteUrl} />
         </Card>
 
-        <Card
+        {canEditCode ? <Card
           title="Custom tags for this page"
           description="For tracking or verification code needed on this page only. Site-wide code goes in SEO & Tracking."
           icon={<Code2 className="size-4" aria-hidden />}
         >
           <CodeField name="headerTag" label="Custom Header Tag" hint="Added to this page's <head>." />
           <CodeField name="bodyTag" label="Custom Body Tag" hint="Added at the start of this page's <body>." />
-        </Card>
+        </Card> : null}
 
         <SaveBar pending={pending} dirty={false}>
           {dirty ? (
@@ -189,31 +191,22 @@ function LocaleLabel({ locale, all }: { locale?: AdminLocale; all?: boolean }) {
 }
 
 /** How the page looks as a Google result, per language */
-function GooglePreview({ def, siteUrl }: { def: SeoPageDef; siteUrl: string }) {
+function PagePreview({ def, site }: { def: SeoPageDef; site: PreviewSite }) {
   const { control } = useFormContext<PageSeoInput>();
   const title = useWatch({ control, name: "title" });
   const description = useWatch({ control, name: "description" });
-  const host = siteUrl.replace(/^https?:\/\//, "");
-  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
   return (
     <div className="grid gap-4 bg-teal-dark/[0.03] px-5 py-4 md:grid-cols-2">
       {LOCALES.map((l) => (
-        <div key={l} className="min-w-0" dir={LOCALE_META[l].dir}>
-          <p className="mb-1.5 flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wider text-gray-text uppercase" dir="ltr">
-            <Search className="size-3" aria-hidden /> Google preview · {LOCALE_META[l].label}
-          </p>
-          <div className="border border-black/5 bg-white p-3" style={{ fontFamily: "Arial, sans-serif" }}>
-            <p className="truncate text-[0.75rem] text-[#202124]" dir="ltr">
-              {host} › {l}
-              {def.path.replaceAll("/", " › ")}
-            </p>
-            <p className="mt-0.5 line-clamp-1 text-[1.125rem] leading-snug text-[#1a0dab]">
-              {cut(title?.[l] ?? "", 65) || def.defaults.title[l]}
-              {def.id === "home" ? "" : ` | ${l === "ar" ? "برنجي القابضة" : "Brinji Holding"}`}
-            </p>
-            <p className="mt-1 line-clamp-2 text-[0.8125rem] leading-relaxed text-[#4d5156]">{cut(description?.[l] ?? "", 160) || def.defaults.description[l]}</p>
-          </div>
-        </div>
+        <GooglePreview
+          key={l}
+          locale={l}
+          site={site}
+          path={def.path}
+          title={title?.[l] || def.defaults.title[l]}
+          description={description?.[l] || def.defaults.description[l]}
+          withSiteName={def.id !== "home"}
+        />
       ))}
     </div>
   );
@@ -269,7 +262,7 @@ function LocalizedSeoField({
         {LOCALES.map((l) => {
           const err = formState.errors[name]?.[l]?.message;
           const n = (value?.[l] ?? "").length;
-          const props = { dir: LOCALE_META[l].dir, className: "bg-white", "aria-invalid": !!err, ...register(`${name}.${l}`) };
+          const props = { dir: LOCALE_META[l].dir, maxLength: limit, className: "bg-white", "aria-invalid": !!err, ...register(`${name}.${l}`) };
           return (
             <div key={l} className="min-w-0">
               <LocaleLabel locale={l} />
@@ -277,7 +270,7 @@ function LocalizedSeoField({
               {limit ? (
                 <p className={cn("mt-1 text-end text-[0.6875rem]", n > limit ? "font-semibold text-amber-700" : "text-gray-text")}>
                   {n} / {limit}
-                  {n > limit ? " · Google may cut it short" : ""}
+                  {n > limit ? " · Shorten it to save" : ""}
                 </p>
               ) : null}
               {err ? <p className="mt-1 text-[0.75rem] text-destructive">{err}</p> : null}

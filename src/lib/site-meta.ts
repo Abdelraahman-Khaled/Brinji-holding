@@ -3,6 +3,8 @@
  * Every key has a value for all languages plus optional per-language overrides;
  * the site uses the page language's value, else the "all languages" one.
  */
+import { META_DESCRIPTION_MAX, META_TITLE_MAX } from "./meta-limits";
+
 export const SITE_META_KEY = "meta";
 
 export const META_LOCALES = ["en", "ar"] as const;
@@ -27,7 +29,7 @@ export const META_FIELDS = [
     key: "mainPageTitle",
     label: "MainPageTitle",
     kind: "text",
-    max: 120,
+    max: META_TITLE_MAX,
     help: "Default page title, used when a page has no title of its own.",
   },
   {
@@ -42,7 +44,7 @@ export const META_FIELDS = [
     key: "defaultDescription",
     label: "DefaultDescription",
     kind: "textarea",
-    max: 300,
+    max: META_DESCRIPTION_MAX,
     help: "Default search-engine description, used when a page has none of its own.",
   },
   {

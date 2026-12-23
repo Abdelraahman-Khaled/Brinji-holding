@@ -4,11 +4,13 @@
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
+import { can } from "@/lib/roles";
 import { sanitizePlain, sanitizeRichText } from "@/lib/sanitize";
 import { TAGS } from "@/lib/cache-tags";
 import { deleteUploadedFile } from "@/lib/uploads";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { passedTurnstile } from "@/lib/turnstile";
 import { IMAGE_BLOCKS, TEXT_BLOCKS } from "@/content/blocks";
 import { CAROUSEL_KEY } from "@/content/carousel";
 import { loadPageSeo, loadSiteMeta, SETTINGS_KEY } from "@/lib/data";
@@ -33,7 +35,7 @@ import { expire, invalid, LOCALES, prismaError, type ActionResult } from "../act
 
 /* ------------------------------------------------------------ Content blocks */
 export async function saveContentGroup(input: ContentGroupInput): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("content");
   const parsed = contentGroupSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { texts, images, carousel } = parsed.data;
@@ -92,7 +94,7 @@ export async function saveContentGroup(input: ContentGroupInput): Promise<Action
 
 /* ------------------------------------------------------------------ Settings */
 export async function saveSettings(input: SettingsInput): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("admin");
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   // Keep keys this form no longer edits (the old SEO defaults, read as a fallback)
@@ -105,10 +107,13 @@ export async function saveSettings(input: SettingsInput): Promise<ActionResult> 
 
 /* ------------------------------------------------------------- Per-page SEO */
 export async function savePageSeo(input: PageSeoInput): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireUser("content");
   const parsed = pageSeoSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { page, title, description, keywords, headerTag, bodyTag, ogImageId } = parsed.data;
+  const { page, title, description, keywords, ogImageId } = parsed.data;
+  const current = await loadPageSeo();
+  // Custom code runs on the public site: only admins may change it, an editor's save keeps what is there
+  const { headerTag, bodyTag } = can(user.role, "admin") ? parsed.data : current[page];
   const def = SEO_PAGES.find((p) => p.id === page)!;
   // Saving the default text stores "" so later changes to the defaults still apply
   const own = (v: { en: string; ar: string }, d: { en: string; ar: string }) => ({
@@ -124,7 +129,7 @@ export async function savePageSeo(input: PageSeoInput): Promise<ActionResult> {
     bodyTag: bodyTag.trim(),
     ogImageId: ogImageId ?? "",
   };
-  const all = { ...(await loadPageSeo()), [page]: entry };
+  const all = { ...current, [page]: entry };
   await prisma.siteSetting.upsert({ where: { key: PAGE_SEO_KEY }, update: { value: all }, create: { key: PAGE_SEO_KEY, value: all } });
   expire(TAGS.settings);
   return { ok: true, message: `${def.title}: SEO saved.` };
@@ -132,7 +137,7 @@ export async function savePageSeo(input: PageSeoInput): Promise<ActionResult> {
 
 /* ----------------------------------------------------------- SEO & Tracking */
 export async function saveSiteMetaEntry(input: SiteMetaEntryInput): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("admin");
   const parsed = siteMetaEntrySchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { key, all, en, ar } = parsed.data;
@@ -149,7 +154,7 @@ export async function saveSiteMetaEntry(input: SiteMetaEntryInput): Promise<Acti
 
 /* --------------------------------------------------------------------- Media */
 export async function updateMediaAlt(id: string, input: MediaAltInput): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("media");
   const parsed = mediaAltSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   try {
@@ -165,7 +170,7 @@ export async function updateMediaAlt(id: string, input: MediaAltInput): Promise<
 }
 
 export async function deleteMedia(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("mediaLibrary");
   const media = await prisma.media.findUnique({ where: { id }, select: { path: true } });
   if (!media) return { ok: false, error: "This image no longer exists." };
   const uses = (await mediaUsage([id])).get(id) ?? [];
@@ -180,7 +185,7 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
 }
 
 /* --------------------------------------------------------------------- Inbox */
-export async function submitContact(input: ContactInput, locale: string): Promise<ActionResult> {
+export async function submitContact(input: ContactInput, locale: string, captcha: string): Promise<ActionResult> {
   const parsed = contactSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   // Honeypot filled: pretend success, store nothing
@@ -190,6 +195,7 @@ export async function submitContact(input: ContactInput, locale: string): Promis
   if (!rateLimit(`contact:${ip}`, 5, 10 * 60_000).ok) {
     return { ok: false, error: "rateLimited" };
   }
+  if (!(await passedTurnstile(captcha))) return { ok: false, error: "captcha" };
   await prisma.contactMessage.create({
     data: {
       topic: parsed.data.topic,
@@ -206,7 +212,7 @@ export async function submitContact(input: ContactInput, locale: string): Promis
 }
 
 export async function setMessageRead(id: string, read: boolean): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("inbox");
   try {
     await prisma.contactMessage.update({ where: { id }, data: { readAt: read ? new Date() : null } });
   } catch (err) {
@@ -216,7 +222,7 @@ export async function setMessageRead(id: string, read: boolean): Promise<ActionR
 }
 
 export async function deleteMessage(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  await requireUser("inbox");
   try {
     await prisma.contactMessage.delete({ where: { id } });
   } catch (err) {

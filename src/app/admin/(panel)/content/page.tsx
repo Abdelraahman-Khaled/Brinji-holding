@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText, SearchCode } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/require-admin";
+import { requireUser } from "@/lib/require-admin";
 import { PageHeader } from "@/components/admin/page-header";
-import { getSiteUrl, loadCarousel, loadPageSeo, loadSiteMeta } from "@/lib/data";
+import { loadCarousel, loadPageSeo, loadSiteMeta } from "@/lib/data";
 import { arrangeCarousel, CAROUSEL_DEFAULT_SECONDS } from "@/content/carousel";
 import { metaFor } from "@/lib/site-meta";
 import { OG } from "@/content/og";
@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { BLOCK_GROUPS, IMAGE_BLOCKS, TEXT_BLOCKS } from "@/content/blocks";
 import { SEO_PAGES } from "@/content/page-seo";
 import { images } from "@/content/images.generated";
-import { toMediaItem } from "@/server/admin-data";
+import { can } from "@/lib/roles";
+import { previewSite, toMediaItem } from "@/server/admin-data";
 import { ContentEditor, type CarouselView, type GroupView } from "./content-editor";
 import { SeoEditor, type SeoPageView } from "./seo-editor";
 
@@ -24,7 +25,7 @@ const TABS = [
 ] as const;
 
 export default async function ContentPage({ searchParams }: PageProps<"/admin/content">) {
-  await requireAdmin();
+  const user = await requireUser("content");
   const { page, tab: tabParam } = await searchParams;
   const tab = tabParam === "seo" ? "seo" : "content";
   const initialPage = typeof page === "string" ? page : undefined;
@@ -54,7 +55,7 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
           );
         })}
       </nav>
-      {tab === "seo" ? <SeoTab initialPage={initialPage} /> : <ContentTab initialPage={initialPage} />}
+      {tab === "seo" ? <SeoTab initialPage={initialPage} canEditCode={can(user.role, "admin")} /> : <ContentTab initialPage={initialPage} />}
     </>
   );
 }
@@ -112,8 +113,8 @@ async function ContentTab({ initialPage }: { initialPage?: string }) {
   return <ContentEditor groups={groups} initialPage={initialPage} />;
 }
 
-async function SeoTab({ initialPage }: { initialPage?: string }) {
-  const [saved, siteUrl, meta] = await Promise.all([loadPageSeo(), getSiteUrl(), loadSiteMeta()]);
+async function SeoTab({ initialPage, canEditCode }: { initialPage?: string; canEditCode: boolean }) {
+  const [saved, site, meta] = await Promise.all([loadPageSeo(), previewSite(), loadSiteMeta()]);
   const ogIds = Object.values(saved).map((v) => v.ogImageId).filter(Boolean);
   const ogMedia = ogIds.length ? await prisma.media.findMany({ where: { id: { in: ogIds } } }) : [];
   // Pages without their own share image use the one from SEO & Tracking (Default OG Image)
@@ -129,13 +130,13 @@ async function SeoTab({ initialPage }: { initialPage?: string }) {
         title: or(v.title, def.defaults.title),
         description: or(v.description, def.defaults.description),
         keywords: v.keywords,
-        headerTag: v.headerTag,
-        bodyTag: v.bodyTag,
+        headerTag: canEditCode ? v.headerTag : "",
+        bodyTag: canEditCode ? v.bodyTag : "",
         ogImageId: v.ogImageId,
       },
       ogImage: toMediaItem(ogMedia.find((m) => m.id === v.ogImageId) ?? null),
       defaultOg: own ? { src: own.src, from: "page" } : { src: siteDefaultOg, from: "site" },
     };
   });
-  return <SeoEditor pages={pages} siteUrl={siteUrl} initialPage={initialPage} />;
+  return <SeoEditor pages={pages} site={site} canEditCode={canEditCode} initialPage={initialPage} />;
 }
